@@ -1,0 +1,9 @@
+bge-m3 0.88: pairs >= 0.88: 469; groups: 327 (0 need review); merges: 418
+bge-m3 0.90: pairs >= 0.9: 315; groups: 243 (0 need review); merges: 286
+bge-m3 0.92: pairs >= 0.92: 194; groups: 169 (0 need review); merges: 186
+bge-m3 0.95: pairs >= 0.95: 89; groups: 84 (0 need review); merges: 88
+gemma 0.97: pairs >= 0.97: 442; groups: 320 (0 need review); merges: 386
+gemma 0.975: pairs >= 0.975: 345; groups: 263 (0 need review); merges: 309
+gemma 0.98: pairs >= 0.98: 263; groups: 212 (0 need review); merges: 240
+gemma 0.985: pairs >= 0.985: 188; groups: 162 (0 need review); merges: 178
+gemma 0.99: pairs >= 0.99: 121; groups: 115 (0 need review); merges: 119

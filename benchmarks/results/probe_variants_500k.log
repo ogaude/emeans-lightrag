@@ -1,0 +1,13 @@
+current nearest_centroids (host chunks, fp32 topk): 7.5 s
+torch.float32   chunk   5000 topk       6.82 s  same nearest 1.0000  same 3-set 1.0000
+torch.float32   chunk   5000 argmax3    5.77 s  same nearest 1.0000  same 3-set 1.0000
+torch.float32   chunk  20000 topk       6.75 s  same nearest 1.0000  same 3-set 1.0000
+torch.float32   chunk  20000 argmax3    5.77 s  same nearest 1.0000  same 3-set 1.0000
+torch.float16   chunk   5000 topk       1.58 s  same nearest 1.0000  same 3-set 0.9995
+torch.float16   chunk   5000 argmax3    1.05 s  same nearest 1.0000  same 3-set 0.9995
+torch.float16   chunk  20000 topk       1.59 s  same nearest 1.0000  same 3-set 0.9995
+torch.float16   chunk  20000 argmax3    1.04 s  same nearest 1.0000  same 3-set 0.9995
+torch.bfloat16  chunk   5000 topk       1.59 s  same nearest 1.0000  same 3-set 0.9956
+torch.bfloat16  chunk   5000 argmax3    1.07 s  same nearest 1.0000  same 3-set 0.9956
+torch.bfloat16  chunk  20000 topk       1.61 s  same nearest 1.0000  same 3-set 0.9956
+torch.bfloat16  chunk  20000 argmax3    1.05 s  same nearest 1.0000  same 3-set 0.9956

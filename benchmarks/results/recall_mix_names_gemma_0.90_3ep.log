@@ -1,0 +1,10 @@
+== embeddinggemma-2 names, threshold 0.90, 3 epochs
+entities: 7633, threshold 0.9, sample 7633, backend cpu
+cluster_size      k nbrs  recall   true  comparisons    frac cluster_s
+          10    764    0   0.515   9179      154,243   0.005     0.279
+          10    764    2   0.903   9179      540,258   0.019     0.279
+          10    764    4   0.956   9179      970,463   0.033     0.279
+          50    153    0   0.717   9179      685,739   0.024     0.295
+          50    153    2   0.944   9179    2,359,213   0.081     0.295
+          50    153    4   0.971   9179    4,159,821   0.143     0.295
+report: benchmarks/results/recall_mix_names_gemma_0.90_3ep.json

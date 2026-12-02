@@ -1,0 +1,79 @@
+== real:mix_names.npz: n=7633, k=763, threshold=0.9
+  e-means GPU                  1 epochs         0.02s  quality 0.7545  recall@0 0.675  recall@2 0.953  (true pairs 277)
+  e-means GPU                  2 epochs         0.04s  quality 0.7767  recall@0 0.928  recall@2 0.993  (true pairs 277)
+  e-means GPU                  3 epochs         0.03s  quality 0.7810  recall@0 0.931  recall@2 0.993  (true pairs 277)
+  e-means GPU                  5 epochs         0.03s  quality 0.7843  recall@0 0.971  recall@2 0.996  (true pairs 277)
+  k-means GPU (torch Lloyd)    1 iterations     0.01s  quality 0.7623  recall@0 0.856  recall@2 0.993  (true pairs 277)
+  k-means GPU (torch Lloyd)    2 iterations     0.01s  quality 0.7685  recall@0 0.902  recall@2 0.993  (true pairs 277)
+  k-means GPU (torch Lloyd)    5 iterations     0.02s  quality 0.7729  recall@0 0.931  recall@2 0.996  (true pairs 277)
+  k-means GPU (torch Lloyd)   10 iterations     0.04s  quality 0.7739  recall@0 0.939  recall@2 0.996  (true pairs 277)
+  k-means GPU (torch Lloyd)   25 iterations     0.10s  quality 0.7739  recall@0 0.939  recall@2 0.996  (true pairs 277)
+  e-means CPU                  1 epochs         0.69s  quality 0.7566  recall@0 0.733  recall@2 0.986  (true pairs 277)
+  e-means CPU                  2 epochs         0.94s  quality 0.7749  recall@0 0.917  recall@2 0.989  (true pairs 277)
+  e-means CPU                  3 epochs         1.40s  quality 0.7810  recall@0 0.924  recall@2 0.986  (true pairs 277)
+  e-means CPU                  5 epochs         1.38s  quality 0.7854  recall@0 0.953  recall@2 1.000  (true pairs 277)
+WARNING clustering 7633 points to 763 centroids: please provide at least 29757 training points
+  k-means CPU (faiss)          1 iterations     0.10s  quality 0.7624  recall@0 0.884  recall@2 0.986  (true pairs 277)
+WARNING clustering 7633 points to 763 centroids: please provide at least 29757 training points
+  k-means CPU (faiss)          2 iterations     0.15s  quality 0.7690  recall@0 0.902  recall@2 0.993  (true pairs 277)
+WARNING clustering 7633 points to 763 centroids: please provide at least 29757 training points
+  k-means CPU (faiss)          5 iterations     0.27s  quality 0.7737  recall@0 0.928  recall@2 0.993  (true pairs 277)
+WARNING clustering 7633 points to 763 centroids: please provide at least 29757 training points
+  k-means CPU (faiss)         10 iterations     0.44s  quality 0.7744  recall@0 0.935  recall@2 0.993  (true pairs 277)
+WARNING clustering 7633 points to 763 centroids: please provide at least 29757 training points
+  k-means CPU (faiss)         25 iterations     0.51s  quality 0.7744  recall@0 0.935  recall@2 0.993  (true pairs 277)
+  sklearn MiniBatchKMeans      1 epochs         0.08s  quality 0.7333  recall@0 0.888  recall@2 0.989  (true pairs 277)
+  sklearn MiniBatchKMeans      2 epochs         0.15s  quality 0.7534  recall@0 0.928  recall@2 1.000  (true pairs 277)
+  sklearn MiniBatchKMeans      5 epochs         0.25s  quality 0.7639  recall@0 0.946  recall@2 0.996  (true pairs 277)
+  sklearn MiniBatchKMeans     10 epochs         0.43s  quality 0.7673  recall@0 0.939  recall@2 0.996  (true pairs 277)
+  sklearn MiniBatchKMeans     25 epochs         0.93s  quality 0.7701  recall@0 0.931  recall@2 0.996  (true pairs 277)
+== synthetic:50000: n=50000, k=5000, threshold=0.92
+  e-means GPU                  1 epochs         0.05s  quality 0.7401  recall@0 0.872  recall@2 1.000  (true pairs 78)
+  e-means GPU                  2 epochs         0.09s  quality 0.7436  recall@0 1.000  recall@2 1.000  (true pairs 78)
+  e-means GPU                  3 epochs         0.09s  quality 0.7440  recall@0 1.000  recall@2 1.000  (true pairs 78)
+  e-means GPU                  5 epochs         0.14s  quality 0.7452  recall@0 1.000  recall@2 1.000  (true pairs 78)
+  k-means GPU (torch Lloyd)    1 iterations     0.12s  quality 0.7398  recall@0 0.974  recall@2 1.000  (true pairs 78)
+  k-means GPU (torch Lloyd)    2 iterations     0.18s  quality 0.7437  recall@0 0.974  recall@2 1.000  (true pairs 78)
+  k-means GPU (torch Lloyd)    5 iterations     0.37s  quality 0.7441  recall@0 0.974  recall@2 1.000  (true pairs 78)
+  k-means GPU (torch Lloyd)   10 iterations     0.68s  quality 0.7441  recall@0 0.974  recall@2 1.000  (true pairs 78)
+  k-means GPU (torch Lloyd)   25 iterations     1.60s  quality 0.7441  recall@0 0.974  recall@2 1.000  (true pairs 78)
+  e-means CPU                  1 epochs         3.44s  quality 0.7402  recall@0 0.923  recall@2 1.000  (true pairs 78)
+  e-means CPU                  2 epochs         6.11s  quality 0.7437  recall@0 0.987  recall@2 1.000  (true pairs 78)
+  e-means CPU                  3 epochs         5.86s  quality 0.7440  recall@0 1.000  recall@2 1.000  (true pairs 78)
+  e-means CPU                  5 epochs         9.73s  quality 0.7452  recall@0 1.000  recall@2 1.000  (true pairs 78)
+WARNING clustering 50000 points to 5000 centroids: please provide at least 195000 training points
+  k-means CPU (faiss)          1 iterations     1.48s  quality 0.7378  recall@0 1.000  recall@2 1.000  (true pairs 78)
+WARNING clustering 50000 points to 5000 centroids: please provide at least 195000 training points
+  k-means CPU (faiss)          2 iterations     2.31s  quality 0.7434  recall@0 1.000  recall@2 1.000  (true pairs 78)
+WARNING clustering 50000 points to 5000 centroids: please provide at least 195000 training points
+  k-means CPU (faiss)          5 iterations     4.53s  quality 0.7441  recall@0 1.000  recall@2 1.000  (true pairs 78)
+WARNING clustering 50000 points to 5000 centroids: please provide at least 195000 training points
+  k-means CPU (faiss)         10 iterations     5.24s  quality 0.7441  recall@0 1.000  recall@2 1.000  (true pairs 78)
+WARNING clustering 50000 points to 5000 centroids: please provide at least 195000 training points
+  k-means CPU (faiss)         25 iterations     5.42s  quality 0.7441  recall@0 1.000  recall@2 1.000  (true pairs 78)
+  sklearn MiniBatchKMeans      1 epochs         1.53s  quality 0.7257  recall@0 0.974  recall@2 1.000  (true pairs 78)
+  sklearn MiniBatchKMeans      2 epochs         2.23s  quality 0.7310  recall@0 0.962  recall@2 1.000  (true pairs 78)
+  sklearn MiniBatchKMeans      5 epochs         4.66s  quality 0.7341  recall@0 0.949  recall@2 1.000  (true pairs 78)
+  sklearn MiniBatchKMeans     10 epochs         8.55s  quality 0.7356  recall@0 0.987  recall@2 1.000  (true pairs 78)
+  sklearn MiniBatchKMeans     25 epochs        19.99s  quality 0.7379  recall@0 1.000  recall@2 1.000  (true pairs 78)
+== synthetic:200000: n=200000, k=20000, threshold=0.92
+  e-means GPU                  1 epochs         0.28s  quality 0.7402  recall@0 0.806  recall@2 1.000  (true pairs 62)
+  e-means GPU                  2 epochs         0.50s  quality 0.7437  recall@0 1.000  recall@2 1.000  (true pairs 62)
+  e-means GPU                  3 epochs         0.54s  quality 0.7440  recall@0 1.000  recall@2 1.000  (true pairs 62)
+  e-means GPU                  5 epochs         0.89s  quality 0.7452  recall@0 1.000  recall@2 1.000  (true pairs 62)
+  k-means GPU (torch Lloyd)    1 iterations     1.69s  quality 0.7379  recall@0 0.984  recall@2 1.000  (true pairs 62)
+  k-means GPU (torch Lloyd)    2 iterations     2.55s  quality 0.7434  recall@0 0.984  recall@2 1.000  (true pairs 62)
+  k-means GPU (torch Lloyd)    5 iterations     5.13s  quality 0.7441  recall@0 0.984  recall@2 1.000  (true pairs 62)
+  k-means GPU (torch Lloyd)   10 iterations     9.45s  quality 0.7441  recall@0 0.984  recall@2 1.000  (true pairs 62)
+  k-means GPU (torch Lloyd)   25 iterations    22.44s  quality 0.7441  recall@0 0.984  recall@2 1.000  (true pairs 62)
+== synthetic:500000: n=500000, k=50000, threshold=0.92
+  e-means GPU                  1 epochs         1.17s  quality 0.7401  recall@0 0.882  recall@2 1.000  (true pairs 68)
+  e-means GPU                  2 epochs         1.79s  quality 0.7437  recall@0 1.000  recall@2 1.000  (true pairs 68)
+  e-means GPU                  3 epochs         2.63s  quality 0.7444  recall@0 1.000  recall@2 1.000  (true pairs 68)
+  e-means GPU                  5 epochs         3.85s  quality 0.7443  recall@0 1.000  recall@2 1.000  (true pairs 68)
+  k-means GPU (torch Lloyd)    1 iterations    10.43s  quality 0.7389  recall@0 0.985  recall@2 1.000  (true pairs 68)
+  k-means GPU (torch Lloyd)    2 iterations    15.69s  quality 0.7436  recall@0 0.985  recall@2 1.000  (true pairs 68)
+  k-means GPU (torch Lloyd)    5 iterations    31.47s  quality 0.7442  recall@0 0.985  recall@2 1.000  (true pairs 68)
+  k-means GPU (torch Lloyd)   10 iterations    57.79s  quality 0.7442  recall@0 0.985  recall@2 1.000  (true pairs 68)
+  k-means GPU (torch Lloyd)   25 iterations   136.80s  quality 0.7442  recall@0 0.985  recall@2 1.000  (true pairs 68)
+wrote benchmarks/results/epochs_rx9060xt.json

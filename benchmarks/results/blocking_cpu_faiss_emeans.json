@@ -1,0 +1,74 @@
+{
+  "env": {
+    "python": "3.14.10",
+    "machine": "x86_64",
+    "gpu": null
+  },
+  "args": {
+    "sizes": "10000,50000,200000",
+    "dim": 768,
+    "cluster_size": 10,
+    "neighbor_clusters": 2,
+    "threshold": 0.95,
+    "backends": "cpu",
+    "sklearn_max": 200000,
+    "exhaustive_max": 50000,
+    "out": "benchmarks/results/blocking_cpu_faiss_emeans.json"
+  },
+  "rows": [
+    {
+      "n": 10000,
+      "d": 768,
+      "k": 1000,
+      "backend": "cpu",
+      "detail": {
+        "library": "faiss.contrib.e_means"
+      },
+      "cold_seconds": 0.467600518000836,
+      "cluster_seconds": 0.4542701570026111,
+      "verify_seconds": 0.155204971000785,
+      "total_seconds": 0.6094751280033961,
+      "recall": 1.0,
+      "true_pairs_in_sample": 43,
+      "comparisons": 395375,
+      "exhaustive_cpu_seconds_est": 0.3869035020034062,
+      "exhaustive_gpu_seconds": null
+    },
+    {
+      "n": 50000,
+      "d": 768,
+      "k": 5000,
+      "backend": "cpu",
+      "detail": {
+        "library": "faiss.contrib.e_means"
+      },
+      "cold_seconds": 5.208806161994289,
+      "cluster_seconds": 5.142618019999645,
+      "verify_seconds": 1.756405549000192,
+      "total_seconds": 6.899023568999837,
+      "recall": 1.0,
+      "true_pairs_in_sample": 50,
+      "comparisons": 1944959,
+      "exhaustive_cpu_seconds_est": 8.37711950999801,
+      "exhaustive_gpu_seconds": null
+    },
+    {
+      "n": 200000,
+      "d": 768,
+      "k": 20000,
+      "backend": "cpu",
+      "detail": {
+        "library": "faiss.contrib.e_means"
+      },
+      "cold_seconds": 76.65730110099685,
+      "cluster_seconds": 76.73158063099982,
+      "verify_seconds": 24.48113726700103,
+      "total_seconds": 101.21271789800085,
+      "recall": 1.0,
+      "true_pairs_in_sample": 50,
+      "comparisons": 7754553,
+      "exhaustive_cpu_seconds_est": 134.95998505596071,
+      "exhaustive_gpu_seconds": null
+    }
+  ]
+}

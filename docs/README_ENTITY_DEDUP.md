@@ -61,9 +61,9 @@ counts = await apply_plan(rag, plan, "dedup_log.jsonl")
 ## Choosing the threshold
 
 The threshold belongs to the embedding model. On one measured graph, 0.95 on
-bge-m3 entity names gave about 90 % correct merges, while another model
-(embeddinggemma) needed about 0.985 for the same precision, because it scores
-any two names higher. Before applying with a new model, label a sample of the
+bge-m3 entity names gave 91 % correct merges in a labelled sample, while
+another model (embeddinggemma) needed 0.98 for the same precision, because it
+scores any two names higher. Before applying with a new model, label a sample of the
 CSV around the threshold. `min_similarity` per group shows its weakest link.
 
 Names alone cannot tell numbered or ordinal siblings apart ("Table 10" /
@@ -79,7 +79,8 @@ Comparing every entity with every other is quadratic. When
 cluster and its 2 nearest other clusters (`--neighbor-clusters`). Every
 candidate pair is then checked with the exact cosine, so blocking can miss a
 pair but never invents one. `recall` measures what it misses. Without faiss
->= 1.16 the tool compares all pairs, which is fine up to about 10 000 entities.
+>= 1.16 the tool compares all pairs: 0.4 s at 10 000 entities, 8 s at 50 000
+on one desktop CPU, then quadratic.
 Measurements and the choice of defaults:
 `docs/design/EntityDedupBlocking.md` in the upstream patch (upstream/).
 
@@ -88,9 +89,11 @@ Measurements and the choice of defaults:
 - `plan` reads the graph labels, nodes, chunk tracking rows and (with
   `--vectors stored`) the entity vectors. Nothing is written.
 - `apply` writes only through `amerge_entities`, inside LightRAG's admin write
-  gate, so it is ordered against the document pipeline and other admin edits.
-  Run it while no ingestion is in progress anyway: a long series of merges
-  holds the gate group by group.
+  gate: each merge takes the workspace admin lock, so it never interleaves
+  with another admin edit. Only with `NetworkXStorage` (or OpenSearch chunk
+  tracking) does the gate also reserve the pipeline; on other backends a
+  merge is not ordered against ingestion, so run `apply` while no ingestion
+  is in progress.
 - Each group is logged as one JSON line (`done`, `skipped`, `failed`). A rerun
   with the same log skips the groups already `done`. Before each merge the
   sources are re-read from the graph: a source that no longer exists is left

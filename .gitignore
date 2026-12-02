@@ -9,3 +9,4 @@ benchmarks/data/
 benchmarks/out/
 *.log
 .venv-*/
+!benchmarks/results/*.log

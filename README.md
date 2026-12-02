@@ -166,6 +166,13 @@ v4 change is GPU-only).
 | 200 000 | 0.80 / **1.66** | 66 / 88 | ~137 (est.) | 10.4 |
 | 500 000 | 3.3 / **6.4** | 387 / 514 | ~850 (est.) | 66.0 |
 
+CPU columns use emeans-rocm's CPU path. With `faiss.contrib.e_means` (faiss
+1.16, the library the upstream port uses) the CPU totals were 0.61 / 6.9 / 101 s
+at 10 000 / 50 000 / 200 000 against 0.39 / 8.4 / ~135 s exhaustive
+([blocking_cpu_faiss_emeans.json](benchmarks/results/blocking_cpu_faiss_emeans.json)).
+On a CPU, blocking beats all pairs by only 1.2-1.6x: with `k = n / 10` the
+clustering itself grows about quadratically. The large gain is on the GPU.
+
 Recall was 1.000 at every size, CPU and GPU. Exhaustive CPU above 50 000 is
 extrapolated quadratically from the 50 000 run. Exhaustive GPU at 10 000 is
 from the first benchmark (later runs include GPU warm-up at that size); the
@@ -180,14 +187,15 @@ How the GPU total at 500 000 went from 18.1 s to 6.4 s, each step recorded in
 |---|---|---:|
 | v2 | defaults `k = n/10`, 3 epochs; one small matrix product per cluster, in a Python loop | 3.5 / 18.1 s |
 | v3 | clusters sorted by size, padded and verified with one batched product per group | 2.5 / 12.4 s |
-| v4 | nearest neighbor clusters scored in float16 (argmax, not topk); verification stays float32 | **1.7 / 6.4 s** |
+| v4 | nearest neighbor clusters scored in float16 (argmax, not topk); verification stays float32 | **1.66 / 6.4 s** |
 
 Profile of v4 at 500 000 ([profile_500k_v4.log](benchmarks/results/profile_500k_v4.log)):
 e-means clustering 3.3 s (51 %), choosing neighbor clusters 1.6 s (25 %),
 building the per-cluster lists 0.6 s, normalizing 0.6 s, exact verification
 of 19.3 M candidate pairs 0.3 s. Choosing neighbors in float16 picks the same
 nearest cluster for every row and the same 3 nearest for 99.95 % of rows
-(near-ties), [probe_variants_500k.log](benchmarks/results/probe_variants_500k.log);
+(near-ties), [probe_variants_500k.log](benchmarks/results/probe_variants_500k.log)
+(output only; the inline script that produced it was not kept);
 it only decides which pairs are checked, so recall is the measure, and it
 stayed 1.000.
 
@@ -204,8 +212,8 @@ Where the GPU stops mattering, honestly:
 - **Up to ~50 000 entities a GPU brute-force search is about as fast as
   blocking** (0.67 s vs 0.32 s); blocking pays off on the GPU from ~200 000
   entities (6x at 200k, 10x at 500k).
-- **For the clustering itself, e-means on the GPU is 30x (10k) to 115x (500k)
-  faster than e-means on the CPU** (3.3 s vs 387 s at 500k); the whole
+- **For the clustering itself, e-means on the GPU is 30x (10k) to 118x (500k)
+  faster than e-means on the CPU** (3.27 s vs 386.6 s at 500k); the whole
   blocked search is 50x (200k) to 80x (500k) faster on the GPU.
 - The diversity reranker clusters tens of chunks per query: CPU, always.
 
@@ -223,9 +231,9 @@ clustering time only, warm
 | data | method | steps | time | tightness | same-cluster recall |
 |---|---|---:|---:|---:|---:|
 | 7 633 real names | e-means GPU | 2 epochs | 0.04 s | **0.777** | 0.928 |
-| | e-means GPU | 3 epochs | 0.04 s | **0.781** | 0.931 |
+| | e-means GPU | 3 epochs | 0.03 s | **0.781** | 0.931 |
 | | k-means GPU (Lloyd) | 25 iterations | 0.10 s | 0.774 | 0.939 |
-| | sklearn MiniBatchKMeans | 25 epochs | 0.96 s | 0.770 | 0.931 |
+| | sklearn MiniBatchKMeans | 25 epochs | 0.93 s | 0.770 | 0.931 |
 | 50 000 synthetic | e-means GPU | 3 epochs | 0.09 s | **0.744** | 1.000 |
 | | e-means CPU | 3 epochs | 5.9 s | **0.744** | 1.000 |
 | | k-means CPU (faiss) | 25 iterations | 5.4 s | 0.744 | 1.000 |
@@ -238,9 +246,11 @@ clustering time only, warm
 - **2-3 e-means epochs reach the tightness of k-means run to convergence**,
   and on the real names they exceed it (Lloyd stops improving after about 10
   iterations at 0.774). One epoch is not enough: same-cluster recall drops to
-  0.68-0.88. Hence the default of **3 epochs** (`--epochs`), down from 5:
-  1.5x faster clustering at the same recall (2 epochs is 2x faster than 5 and
-  gave the same recall here).
+  0.68-0.88. Hence the default of **3 epochs** (`--epochs`), down from 5: on
+  the GPU at 50 000 to 500 000 synthetic vectors, clustering is 1.5-1.7x faster
+  with the same recall. On the 7 633 real names it is not: clustering takes
+  0.03 s either way, and same-cluster recall was 0.931 at 3 epochs against
+  0.971 at 5 (with 2 neighbor clusters, 0.993 against 0.996).
 - With the default 2 neighbor clusters, recall was 0.99-1.00 for every method
   and step count at or above 2: the neighbors absorb clustering differences.
   What e-means buys is speed, not more duplicates found.
@@ -257,22 +267,26 @@ clustering time only, warm
 Recall is measured against an exhaustive search over the *same* vectors, so it
 describes the blocking, not the embedding model; another model would move the
 figures slightly, not the conclusion. 7 633 entity names from the corpus in
-section 2, threshold 0.90, 316 true pairs
-([recall_mix_names.json](benchmarks/results/recall_mix_names.json)):
+section 2, threshold 0.90, 316 true pairs, current defaults (3 epochs, CPU)
+([recall_mix_names_3ep.json](benchmarks/results/recall_mix_names_3ep.json)):
 
 | entities per cluster | neighbor clusters | recall | comparisons vs exhaustive |
 |---:|---:|---:|---:|
-| 10 | 0 | 0.962 | 0.5 % |
-| 10 | 2 | **1.000** | 1.7 % |
-| 50 | 2 | 0.987 | 6.7 % |
-| 200 | 2 | 0.981 | 25 % |
+| 10 | 0 | 0.902 | 0.5 % |
+| 10 | 2 | **0.997** | 1.6 % |
+| 50 | 2 | 0.987 | 7.5 % |
+| 200 | 2 | 0.991 | 23 % |
 
-Small clusters plus 2 neighbors give full recall at the lowest cost, hence the
-default `cluster_size=10`. The same holds with a second embedding model
-(embeddinggemma-2, section 2): recall 1.000 at its working threshold 0.97 with
-the defaults. One caveat: recall drops when the threshold falls in the dense
-part of a model's similarity distribution. With embeddinggemma at 0.90, where
-9 179 pairs qualify (mostly unrelated names), the defaults reach only 0.925.
+Small clusters plus 2 neighbors give the best recall at the lowest cost (1 of
+316 pairs missed), hence the default `cluster_size=10`. With 5 epochs the
+same setting found all 316 ([recall_mix_names.json](benchmarks/results/recall_mix_names.json)).
+With a second embedding model (embeddinggemma-2, section 2) the defaults found
+all 444 pairs at its working threshold 0.97
+([recall_mix_names_gemma_0.97_3ep.json](benchmarks/results/recall_mix_names_gemma_0.97_3ep.json)).
+One caveat: recall drops when the threshold falls in the dense part of a
+model's similarity distribution. With embeddinggemma at 0.90, where 9 179
+pairs qualify (mostly unrelated names), the defaults reach only 0.903
+([recall_mix_names_gemma_0.90_3ep.json](benchmarks/results/recall_mix_names_gemma_0.90_3ep.json)).
 Such a threshold is useless for dedup anyway, but run `recall` when you
 change models. The whole dry run took about 1.2 s on the CPU
 (e-means CPU, faiss 1.16).
@@ -299,9 +313,9 @@ change models. The whole dry run took about 1.2 s on the CPU
 | Embedding model | bge-m3, GGUF `f16`, 1 024-d, CLS pooling, used for chunks, entities, entity names and the reranker |
 | GPU | AMD Radeon RX 9060 XT 16 GB (gfx1200), all layers offloaded |
 | Chat server | llama.cpp `llama-server` 1.1.0-dev, commit `35002c6ef`, Unsloth ROCm build (bundles its own HIP runtime); `-ngl 99 -c 98304 -np 4 -fa on --jinja --reasoning-budget 0`: 4 parallel slots of 24 576 tokens, flash attention, the model's Jinja chat template, thinking disabled |
-| Embedding server | llama.cpp `llama-server` 1.1.0-dev, commit `eaa71ea`, HIP build on system ROCm; `-ngl 99 -c 8192 -b 8192 -ub 8192 --embedding --pooling cls` |
-| Sampling | llama-server defaults; LightRAG sends no temperature. Output capped at 4 096 tokens per call (`BENCH_LLM_MAX_TOKENS`); without the cap the model sometimes looped on LaTeX-heavy chunks (up to 12 000 tokens), so a few extractions are truncated |
-| Throughput | 31.5 tokens/s single stream, about 106 tokens/s over 4 slots; ingesting the 20 documents took about 3 h |
+| Embedding server | llama.cpp `llama-server`; `serve_local.sh` defaults to the same Unsloth build as the chat server, but which binary served this run was not logged; `-ngl 99 -c 8192 -b 8192 -ub 8192 --embedding --pooling cls` |
+| Sampling | llama-server defaults; LightRAG sends no temperature. Output capped at 4 096 tokens per call (`BENCH_LLM_MAX_TOKENS`); without the cap the model sometimes looped on LaTeX-heavy chunks (over 12 000 tokens: 12 445 in one call), so a few extractions are truncated |
+| Throughput | not measured; the chat log shows about 25 tokens/s per slot with 4 slots busy; ingesting the 20 documents took about 3 h |
 | QA settings | `mode=mix`, `chunk_top_k=20`, `max_total_tokens=16000` (the default 30 000 does not fit a 24 576-token slot) |
 
 Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain.py`,
@@ -311,17 +325,21 @@ Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain
 
 #### Duplicates found
 
-The graph has **7 633 entities**. Merges proposed with name vectors:
+The graph has **7 633 entities**. Merges proposed with name vectors, current
+defaults ([plans/plan_mix_names_*_3ep.json.gz](benchmarks/results/plans/),
+[plans_3ep.log](benchmarks/results/plans_3ep.log)):
 
 | threshold | merges proposed |
 |---:|---:|
-| 0.88 | 420 |
-| 0.90 | 287 |
+| 0.88 | 418 |
+| 0.90 | 286 |
 | 0.92 | 186 |
 | 0.95 | 88 |
 
-With the stored name + description vectors instead, 55 % of the pairs above
-0.88 had identical descriptions ("Quarks" ~ "Gluons" at 0.975), which is why
+With the stored name + description vectors instead, 393 of the 714 pairs
+above 0.88 (55 %) had identical descriptions ("Quarks" ~ "Gluons" at 0.975;
+[name_vs_stored_stats.json](benchmarks/results/name_vs_stored_stats.json)),
+which is why
 names are compared by default. How often this happens depends on the
 extraction model.
 
@@ -358,7 +376,7 @@ passed with `--name-embedding-func`). Nothing had to be re-ingested.
 
 Thresholds do not transfer between models. Two *random* entity names score a
 median cosine of 0.35 with bge-m3 but 0.80 with embeddinggemma and its prompt
-(0.65 without it). So the models are compared at a similar number of proposed
+(20 000 random pairs, [name_vs_stored_stats.json](benchmarks/results/name_vs_stored_stats.json)). So the models are compared at a similar number of proposed
 merges, not at the same threshold. Sample precision, labelled the same way (as
 above; the samples are stratified by similarity, so the rows above a
 threshold are an approximation of the plan at that threshold;
@@ -366,16 +384,16 @@ threshold are an approximation of the plan at that threshold;
 
 | model | threshold | merges proposed | sample correct (excl. `?`) |
 |---|---:|---:|---:|
-| bge-m3 | 0.88 | 420 | 62/86 (72 %) |
+| bge-m3 | 0.88 | 418 | 62/86 (72 %) |
 | bge-m3 | 0.92 | 186 | 48/55 (87 %) |
 | bge-m3 | 0.95 | 88 | 31/34 (91 %) |
-| embeddinggemma-2 | 0.97 | 388 | 65/84 (77 %) |
+| embeddinggemma-2 | 0.97 | 386 | 65/84 (77 %) |
 | embeddinggemma-2 | 0.98 | 240 | 52/58 (90 %) |
 | embeddinggemma-2 | 0.985 | 178 | 40/42 (95 %) |
 | embeddinggemma-2 | 0.99 | 119 | 28/29 (97 %) |
 
-The two models agree on only 54-67 % of their merges (bge-m3 0.88/0.92/0.95
-against embeddinggemma 0.97/0.98/0.985). At a comparable number of merges
+Only 54-67 % of the bge-m3 merges are also proposed by embeddinggemma
+(bge-m3 0.88/0.92/0.95 against embeddinggemma 0.97/0.98/0.985). At a comparable number of merges
 embeddinggemma was somewhat more precise here, on small samples
 labelled in one pass. The error types are the same with both: numbered or ordinal siblings
 (Humphrey (V)/(VI), Tom Baker 1930s/1960s pitcher, Antenucci15a/e) and
@@ -385,11 +403,12 @@ albums).
 What carries over to other models, and what does not:
 
 - **Carries over:** compare names rather than stored vectors; blocking with
-  small clusters and 2 neighbors keeps full recall at the useful threshold;
+  small clusters and 2 neighbors keeps recall at 0.997-1.000 at the useful
+  threshold;
   names alone cannot separate numbered siblings, so pairs near the threshold
   need review (or a check of their descriptions).
-- **Does not carry over:** the threshold itself (0.95 for bge-m3, about 0.985
-  for embeddinggemma-2 at similar precision), merge counts and precision
+- **Does not carry over:** the threshold itself (0.95 for bge-m3 at 91 % precision,
+  0.98 for embeddinggemma-2 at 90 %), merge counts and precision
   percentages. Calibrate on a labelled sample of your own graph with your
   own models.
 
