@@ -1,17 +1,30 @@
 #!/usr/bin/env bash
-# Start the two local llama.cpp servers the benchmarks use (RX 9060 XT, 16 GB).
-#   chat:  Qwen3.5-9B Q8_0, 4 slots x 12k context, thinking off   -> :8181
-#   embed: bge-m3 f16 (1024-d)                                     -> :8182
-# LLAMA_SERVER, CHAT_GGUF and EMBED_GGUF override the paths.
+# Run one of the two local llama.cpp servers the benchmarks use (RX 9060 XT, 16 GB), in the foreground.
+#   benchmarks/serve_local.sh chat    Qwen3.5-9B Q8_0, 4 slots x 12k context, thinking off -> :8181
+#   benchmarks/serve_local.sh embed   bge-m3 f16, 1024-d, CLS pooling                     -> :8182
+# Start each in its own terminal (or under a process manager).
+#
+# Binaries, as used for the published numbers (2026-12-02):
+#   chat  -> the Unsloth-compiled ROCm build (~/.unsloth/llama.cpp, c8950850a, bundles its own
+#            libamdhip64): 31.5 tok/s single stream, 106 tok/s over 4 slots on Qwen3.5-9B Q8_0.
+#            A fresh HIP build against the system ROCm 10.2 (llama.cpp eaa71ea) segfaults inside
+#            hipMemcpyAsync on the warm-up decode of Qwen3/Qwen3.5; a Vulkan build works but gave
+#            26 / ~60 tok/s.
+#   embed -> any build; bge-m3 (BERT) also runs on the fresh HIP build.
+# CHAT_SERVER, EMBED_SERVER, CHAT_GGUF and EMBED_GGUF override the paths.
 set -euo pipefail
-LLAMA_SERVER=${LLAMA_SERVER:-"$(dirname "$0")/../.refs/llama.cpp/build/bin/llama-server"}
+CHAT_SERVER=${CHAT_SERVER:-$HOME/.unsloth/llama.cpp/build/bin/llama-server}
+EMBED_SERVER=${EMBED_SERVER:-$CHAT_SERVER}
 CHAT_GGUF=${CHAT_GGUF:-/mnt/datas/models/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0.gguf}
 EMBED_GGUF=${EMBED_GGUF:-$HOME/models/orunda/bge-m3-f16.gguf}
-LOG_DIR=${LOG_DIR:-"$(dirname "$0")/out"}
-mkdir -p "$LOG_DIR"
 
-"$LLAMA_SERVER" -m "$CHAT_GGUF" --alias qwen3.5-9b --host 127.0.0.1 --port 8181 \
-  -ngl 99 -c 49152 -np 4 -fa on --jinja --reasoning-budget 0 >"$LOG_DIR/llama_chat.log" 2>&1 &
-"$LLAMA_SERVER" -m "$EMBED_GGUF" --alias bge-m3 --host 127.0.0.1 --port 8182 \
-  -ngl 99 -c 8192 -b 8192 -ub 8192 --embedding --pooling cls >"$LOG_DIR/llama_embed.log" 2>&1 &
-echo "started; logs in $LOG_DIR"
+case "${1:-}" in
+  chat)
+    exec "$CHAT_SERVER" -m "$CHAT_GGUF" --alias qwen3.5-9b --host 127.0.0.1 --port 8181 \
+      -ngl 99 -c 49152 -np 4 -fa on --jinja --reasoning-budget 0 ;;
+  embed)
+    exec "$EMBED_SERVER" -m "$EMBED_GGUF" --alias bge-m3 --host 127.0.0.1 --port 8182 \
+      -ngl 99 -c 8192 -b 8192 -ub 8192 --embedding --pooling cls ;;
+  *)
+    echo "usage: $0 chat|embed" >&2; exit 2 ;;
+esac
