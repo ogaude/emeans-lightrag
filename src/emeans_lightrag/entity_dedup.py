@@ -58,7 +58,7 @@ GRAPH_FIELD_SEP = "<SEP>"
 
 @dataclass
 class DedupConfig:
-    threshold: float = 0.92
+    threshold: float = 0.95
     """Minimum cosine similarity for a pair to be merged."""
     cluster_size: int = 10
     """Target average cluster size; ``k = ceil(n / cluster_size)`` unless ``k`` is set."""

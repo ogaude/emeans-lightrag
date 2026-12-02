@@ -1,6 +1,6 @@
 """``emeans-lightrag`` command line.
 
-    emeans-lightrag dedup  --working-dir ./rag_storage --threshold 0.92            # dry run
+    emeans-lightrag dedup  --working-dir ./rag_storage --threshold 0.95            # dry run
     emeans-lightrag dedup  --working-dir ./rag_storage --apply --from-report plan.json
     emeans-lightrag recall --working-dir ./rag_storage --cluster-sizes 25,50,100 --neighbor-clusters 0,1,2
 
@@ -251,7 +251,7 @@ async def _recall(args: argparse.Namespace) -> int:
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--working-dir", default=os.environ.get("WORKING_DIR", "./rag_storage"))
     p.add_argument("--workspace", default=os.environ.get("WORKSPACE", ""))
-    p.add_argument("--threshold", type=float, default=0.92, help="cosine similarity to merge (default 0.92)")
+    p.add_argument("--threshold", type=float, default=0.95, help="cosine similarity to merge (default 0.95, calibrated for bge-m3 names)")
     p.add_argument("--cross-type", action="store_true", help="allow merges across entity types")
     p.add_argument("--backend", choices=BACKENDS, default="auto", help="clustering backend (default auto)")
     p.add_argument("--seed", type=int, default=1234)

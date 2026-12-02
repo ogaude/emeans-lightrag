@@ -16,7 +16,7 @@ operator review them, and applies the reviewed groups through
 
 - The plan is read-only: no LLM call, no embedding call, no write.
 - Pairs are proposed by cosine similarity of the stored entity vectors, above a
-  strict threshold (default `0.92`). Entities of different `entity_type` are
+  strict threshold (default `0.95`). Entities of different `entity_type` are
   never grouped unless `--cross-type` is given.
 - Groups come from union-find over the accepted pairs. The kept name (the
   merge target) is the member with the most chunk references, then the shortest
@@ -53,7 +53,7 @@ from `.env`, like the server):
 
 ```bash
 # Plan (dry run: nothing is modified). Writes a JSON plan and a CSV for review.
-emeans-lightrag dedup --working-dir ./rag_storage --threshold 0.92 \
+emeans-lightrag dedup --working-dir ./rag_storage --threshold 0.95 \
     --out plan.json --csv plan.csv
 
 # Apply exactly the reviewed plan; resumable through the JSONL log
@@ -61,7 +61,7 @@ emeans-lightrag dedup --working-dir ./rag_storage --apply \
     --from-report plan.json --log dedup_log.jsonl
 
 # Measure blocking recall for several cluster sizes before choosing k
-emeans-lightrag recall --working-dir ./rag_storage --threshold 0.92 \
+emeans-lightrag recall --working-dir ./rag_storage --threshold 0.95 \
     --cluster-sizes 25,50,100,200 --neighbor-clusters 0,1,2 --sample 2000
 ```
 
@@ -77,7 +77,7 @@ Library (any storage combination, your own `LightRAG` construction):
 ```python
 from emeans_lightrag import DedupConfig, apply_plan, plan_dedup
 
-plan = await plan_dedup(rag, DedupConfig(threshold=0.92))
+plan = await plan_dedup(rag, DedupConfig(threshold=0.95))
 plan.write_json("plan.json")
 counts = await apply_plan(rag, plan, "dedup_log.jsonl")
 ```

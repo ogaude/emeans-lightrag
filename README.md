@@ -46,7 +46,7 @@ Requires Python >= 3.11 and `lightrag-hku >= 1.4.9` (tested with 1.4.16 and 1.5.
 
 ```bash
 # 1. Plan (dry run, read-only): JSON plan + CSV for review
-emeans-lightrag dedup --working-dir ./rag_storage --threshold 0.92 --out plan.json --csv plan.csv
+emeans-lightrag dedup --working-dir ./rag_storage --threshold 0.95 --out plan.json --csv plan.csv
 
 # 2. Apply exactly what you reviewed; resumable through the log
 emeans-lightrag dedup --working-dir ./rag_storage --apply --from-report plan.json --log dedup_log.jsonl
@@ -65,7 +65,8 @@ How it works:
    (`--cluster-size`, `--k`); compare each entity only with its own cluster and
    its 2 nearest other clusters (`--neighbor-clusters`), which catches pairs on
    a cluster boundary.
-3. Keep pairs whose exact cosine is `>= --threshold`, never across
+3. Keep pairs whose exact cosine is `>= --threshold` (default 0.95, measured
+   on bge-m3 names; other models need their own, see Performance), never across
    `entity_type` (unless `--cross-type`).
 4. Union-find into groups. The name kept is the one with the most chunk
    references, then the shortest. Groups larger than `--max-group-size` (10)
@@ -97,7 +98,7 @@ From Python, with your own `LightRAG` (any backend):
 ```python
 from emeans_lightrag import DedupConfig, apply_plan, plan_dedup
 
-plan = await plan_dedup(rag, DedupConfig(threshold=0.92))
+plan = await plan_dedup(rag, DedupConfig(threshold=0.95))
 plan.write_csv("plan.csv")
 await apply_plan(rag, plan, "dedup_log.jsonl")
 ```
@@ -254,8 +255,10 @@ extraction model.
 #### Merge precision
 
 100 merges drawn from the 0.88 plan, stratified by similarity
-([merge_sample_mix.csv](benchmarks/results/merge_sample_mix.csv)). **Draft
-labels, not yet hand-checked** (`draft_label` column; `?` = cannot tell, mostly
+([merge_sample_mix.csv](benchmarks/results/merge_sample_mix.csv)). Labels
+(`label` column: `1` same thing, `0` different, `?` cannot tell) were set in
+one pass by the AI assistant that built the tool (Claude), from the names and
+graph descriptions; they were not independently checked. `?` is mostly
 relation verbs extracted as entities, such as "married to" / "married"):
 
 | bge-m3 name similarity | merges correct (excluding `?`) |
@@ -267,7 +270,7 @@ relation verbs extracted as entities, such as "married to" / "married"):
 
 Typical errors are numbered siblings (TABREF10/11, FIG 1/FIG 14, World War
 I/II, Minor/Major League Baseball) and part-of pairs (ESPN America -> ESPN).
-For bge-m3 this suggests 0.95 for unattended merges and reviewing the CSV
+For bge-m3 this suggests 0.95 (the default) for unattended merges and reviewing the CSV
 below it. Another embedding model spreads similarities differently (next
 section), so calibrate the threshold on a sample of your own.
 
@@ -283,7 +286,7 @@ passed with `--name-embedding-func`). Nothing had to be re-ingested.
 Thresholds do not transfer between models. Two *random* entity names score a
 median cosine of 0.35 with bge-m3 but 0.80 with embeddinggemma and its prompt
 (0.65 without it). So the models are compared at a similar number of proposed
-merges, not at the same threshold. Sample precision with draft labels (as
+merges, not at the same threshold. Sample precision, labelled the same way (as
 above; the samples are stratified by similarity, so the rows above a
 threshold are an approximation of the plan at that threshold;
 [merge_sample_mix_gemma.csv](benchmarks/results/merge_sample_mix_gemma.csv)):
@@ -300,8 +303,8 @@ threshold are an approximation of the plan at that threshold;
 
 The two models agree on only 54-67 % of their merges (bge-m3 0.88/0.92/0.95
 against embeddinggemma 0.97/0.98/0.985). At a comparable number of merges
-embeddinggemma was somewhat more precise here, on small draft-labelled
-samples. The error types are the same with both: numbered or ordinal siblings
+embeddinggemma was somewhat more precise here, on small samples
+labelled in one pass. The error types are the same with both: numbered or ordinal siblings
 (Humphrey (V)/(VI), Tom Baker 1930s/1960s pitcher, Antenucci15a/e) and
 part-of or variant names (LSTM-CNN-CRF -> LSTM-CRF, a series vs one of its
 albums).
