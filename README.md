@@ -352,8 +352,7 @@ extraction model.
 100 merges drawn from the 0.88 plan, stratified by similarity
 ([merge_sample_mix.csv](benchmarks/results/merge_sample_mix.csv)). Labels
 (`label` column: `1` same thing, `0` different, `?` cannot tell) were set in
-one pass by the AI assistant that built the tool (Claude), from the names and
-graph descriptions; they were not independently checked. `?` is mostly
+one pass, from the names and graph descriptions; they were not independently checked. `?` is mostly
 relation verbs extracted as entities, such as "married to" / "married"):
 
 | bge-m3 name similarity | merges correct (excluding `?`) |
