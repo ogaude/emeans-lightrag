@@ -1,5 +1,5 @@
 > Copy of `lightrag/tools/README_ENTITY_DEDUP.md` as prepared for upstream
-> (see [UPSTREAM.md](../UPSTREAM.md)). This package differs from it:
+> contribution. This package differs from it:
 >
 > - Commands: `emeans-lightrag dedup` (plan), `emeans-lightrag dedup --apply
 >   --from-report plan.json --log dedup_log.jsonl` (apply) and
@@ -92,7 +92,7 @@ pair but never invents one. `recall` measures what it misses. Without faiss
 >= 1.16 the tool compares all pairs: 0.4 s at 10 000 entities, 8 s at 50 000
 on one desktop CPU, then quadratic.
 Measurements and the choice of defaults:
-`docs/design/EntityDedupBlocking.md` in the upstream patch (upstream/).
+`docs/design/EntityDedupBlocking.md` in the upstream version.
 
 ## Safety
 

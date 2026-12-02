@@ -14,7 +14,7 @@
   passages do not fill the context window.
 
 Personal project, MIT. Not affiliated with HKUDS or Meta. The entity-dedup part is
-laid out to become a `lightrag/tools/` contribution later; see [UPSTREAM.md](UPSTREAM.md).
+laid out to become a `lightrag/tools/` contribution later.
 
 ## Install
 
