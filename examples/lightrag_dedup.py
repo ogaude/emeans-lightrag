@@ -21,7 +21,7 @@ async def main(working_dir: str, apply: bool) -> None:
     rag = LightRAG(working_dir=working_dir, llm_model_func=gpt_4o_mini_complete, embedding_func=openai_embed)
     await rag.initialize_storages()
     try:
-        plan = await plan_dedup(rag, DedupConfig(threshold=0.92, cluster_size=50, neighbor_clusters=2))
+        plan = await plan_dedup(rag, DedupConfig(threshold=0.95, cluster_size=10, neighbor_clusters=2))
         print(
             f"{plan.n_entities} entities, {len(plan.groups)} groups, {plan.n_merges} merges "
             f"(clustering: {plan.cluster_backend}, k={plan.k})"

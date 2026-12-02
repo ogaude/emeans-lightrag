@@ -29,8 +29,14 @@ operator review them, and applies the reviewed groups through
 
 ## How candidate pairs are found
 
+Each entity name is embedded once with the rag's embedding function
+(`--vectors names`, default). The stored entity vectors are not used by default:
+they embed name + description, and the two ends of an extracted relation often
+share a description, which makes unrelated entities look near-identical
+(`--vectors stored` keeps them available for an embedding-free dry run).
+
 Comparing every entity with every other is quadratic. The tool clusters the
-unit-norm entity vectors with e-means (mini-batch clustering; `k = n / 50` by
+unit-norm name vectors with e-means (mini-batch clustering; `k = n / 10` by
 default) and compares each entity only with the entities of its own cluster and
 of its `--neighbor-clusters` (default 2) nearest other clusters. Each candidate
 pair is then checked with the exact cosine similarity, so blocking can miss a

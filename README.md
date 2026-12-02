@@ -52,15 +52,16 @@ emeans-lightrag dedup --working-dir ./rag_storage --threshold 0.92 --out plan.js
 emeans-lightrag dedup --working-dir ./rag_storage --apply --from-report plan.json --log dedup_log.jsonl
 
 # 3. Optional: justify the cluster count with measured blocking recall
-emeans-lightrag recall --working-dir ./rag_storage --cluster-sizes 25,50,100,200 --neighbor-clusters 0,1,2
+emeans-lightrag recall --working-dir ./rag_storage --cluster-sizes 10,25,50,100 --neighbor-clusters 0,1,2
 ```
 
 How it works:
 
 1. Read every entity name (`iter_labels`, or `get_all_labels` on older
-   backends), its type and chunk references, and its stored vector
-   (`get_vectors_by_ids`). Works with any LightRAG storage backend.
-2. **Blocking:** cluster the vectors with e-means into `k = n / 50` clusters
+   backends), its type and chunk references. Works with any LightRAG storage
+   backend. Embed each **name** once with the rag's embedding function
+   (`--vectors names`, the default; cached with `--name-cache file.npz`).
+2. **Blocking:** cluster the vectors with e-means into `k = n / 10` clusters
    (`--cluster-size`, `--k`); compare each entity only with its own cluster and
    its 2 nearest other clusters (`--neighbor-clusters`), which catches pairs on
    a cluster boundary.
@@ -73,9 +74,15 @@ How it works:
    LightRAG's admin write gate) and logs one JSON line per group; a rerun skips
    what is done.
 
-A dry run needs no LLM and no embedding model (only the dimension, read from
-`vdb_entities.json` or `--embedding-dim` / `EMBEDDING_DIM`). `--apply` needs the
-real embedding function, because a merge re-embeds the merged entity: on
+Why names and not the stored vectors: LightRAG embeds an entity as name +
+description, and the two ends of an extracted relation often get the same
+description. On a real graph (below) 55 % of the pairs above 0.88 had
+identical descriptions, e.g. "Quarks" ~ "Gluons" at 0.975. `--vectors stored`
+is still available: it needs no embedding model at all (only the dimension,
+read from `vdb_entities.json` or `--embedding-dim` / `EMBEDDING_DIM`).
+
+No LLM is ever called. The name mode and `--apply` need the real embedding
+function (a merge re-embeds the merged entity): on
 lightrag-hku >= 1.5 it is built from `EMBEDDING_*` in `.env` (install
 `lightrag-hku[api]`), otherwise pass `--embedding-func package.module:factory`.
 Storage backends follow LightRAG's `LIGHTRAG_*_STORAGE` variables.
@@ -115,6 +122,9 @@ await rag.aquery("...", param=QueryParam(mode="mix", enable_rerank=True))
 - Clustering runs on the CPU by default: a query has tens of candidates, where
   a GPU brings nothing.
 
+**Measured result: it did not help here** (see Performance). Treat it as an
+experiment, not a default.
+
 See [examples/](examples/).
 
 ## Performance
@@ -149,6 +159,74 @@ Where the GPU stops mattering, honestly:
   faster than e-means on the CPU** (0.47 s vs 27 s at 200k); on the CPU,
   e-means is 2x-4x faster than sklearn's MiniBatchKMeans, at equal or better recall.
 - The diversity reranker clusters tens of chunks per query: CPU, always.
+
+### Real corpus: UltraDomain `mix`, 20 documents
+
+20 documents of [UltraDomain](https://huggingface.co/datasets/TommyChien/UltraDomain)
+`mix` (161 chunks), ingested by LightRAG 1.5.8 with Qwen3.5-9B Q8_0 (llama.cpp,
+thinking off, 4 096 output tokens max) and bge-m3 embeddings: **7 633 entities**.
+Scripts: `benchmarks/ingest_ultradomain.py`, `serve_local.sh`.
+
+Dedup, name vectors, CPU (e-means CPU, faiss 1.16), whole dry run about 1.2 s
+plus 40 s to embed the names once:
+
+| threshold | merges proposed |
+|---:|---:|
+| 0.88 | 420 |
+| 0.90 | 287 |
+| 0.92 | 186 |
+| 0.95 | 88 |
+
+Blocking recall against exhaustive search, threshold 0.90 (316 true pairs,
+[recall_mix_names.json](benchmarks/results/recall_mix_names.json)):
+
+| entities per cluster | neighbor clusters | recall | comparisons vs exhaustive |
+|---:|---:|---:|---:|
+| 10 | 0 | 0.962 | 0.5 % |
+| 10 | 2 | **1.000** | 1.7 % |
+| 50 | 2 | 0.987 | 6.7 % |
+| 200 | 2 | 0.981 | 25 % |
+
+Small clusters plus 2 neighbors give full recall at the lowest cost, hence the
+default `cluster_size=10`.
+
+Precision: 100 merges drawn from the 0.88 plan, stratified by similarity
+([merge_sample_mix.csv](benchmarks/results/merge_sample_mix.csv)). **Draft
+labels, not yet hand-checked** (`draft_label` column; `?` = cannot tell, mostly
+relation verbs extracted as entities, such as "married to" / "married"):
+
+| similarity | merges correct (excluding `?`) |
+|---|---:|
+| 0.88-0.90 | 7/16 (44 %) |
+| 0.90-0.92 | 7/15 (47 %) |
+| 0.92-0.95 | 17/21 (81 %) |
+| >= 0.95 | 31/34 (91 %) |
+
+Typical errors are numbered siblings (TABREF10/11, FIG 1/FIG 14, World War
+I/II, Minor/Major League Baseball) and part-of pairs (ESPN America -> ESPN).
+With this model, **use 0.95 for unattended merges and review the CSV below
+that**; names alone cannot tell numbered siblings apart.
+
+### Diversity reranker, answer quality
+
+The 45 UltraDomain questions about those 20 documents, each answered twice by
+the same LightRAG (`mode=mix`, `chunk_top_k=20`, 16k-token context, LLM cache
+off): without and with `EmeansDiversityReranker`. The same local model judges
+whether the answer states the reference answer (yes/no)
+([rerank_qa_mix.json](benchmarks/results/rerank_qa_mix.json)).
+
+| | judge accuracy | token F1 | median query time | median rerank time |
+|---|---:|---:|---:|---:|
+| baseline | **43/45 (96 %)** | 0.172 | 32.5 s | – |
+| with reranker | 38/45 (84 %) | 0.188 | 32.1 s | 0.07 s |
+
+Per question: 1 win, 6 losses, 38 ties. At least two of the losses
+(The Cleveland Show, Runge-Kutta) read as correct answers marked wrong by the
+judge, so the true gap is smaller, but there is no gain. The reranker keeps
+about half the chunks (859 of 1 697); with a baseline already at 96 %, dropping
+chunks can only lose facts. Its cost is negligible (70 ms, embeddings cached).
+Conclusion: **no measured benefit on this corpus**; it may matter where
+retrieval returns many near-duplicate chunks, which this run does not show.
 
 ## Development
 

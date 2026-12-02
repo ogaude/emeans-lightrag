@@ -91,6 +91,12 @@ async def main() -> None:
     ap.add_argument("--mode", default="mix")
     ap.add_argument("--chunk-top-k", type=int, default=20)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument(
+        "--max-total-tokens",
+        type=int,
+        default=16000,
+        help="LightRAG query context budget; must fit the server's per-slot context minus the answer",
+    )
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -123,7 +129,13 @@ async def main() -> None:
                 before = reranker.seconds
                 t0 = time.perf_counter()
                 ans = await rag.aquery(
-                    item["q"], param=QueryParam(mode=args.mode, enable_rerank=rerank, chunk_top_k=args.chunk_top_k)
+                    item["q"],
+                    param=QueryParam(
+                        mode=args.mode,
+                        enable_rerank=rerank,
+                        chunk_top_k=args.chunk_top_k,
+                        max_total_tokens=args.max_total_tokens,
+                    ),
                 )
                 row[arm] = {
                     "answer": ans,
