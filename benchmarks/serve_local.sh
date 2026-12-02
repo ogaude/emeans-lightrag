@@ -5,7 +5,7 @@
 # Start each in its own terminal (or under a process manager).
 #
 # Binaries, as used for the published numbers (2026-12-02):
-#   chat  -> the Unsloth-compiled ROCm build (~/.unsloth/llama.cpp, c8950850a, bundles its own
+#   chat  -> the Unsloth-compiled ROCm build (~/.unsloth/llama.cpp, llama-server 1.1.0-dev commit 35002c6ef, bundles its own
 #            libamdhip64): 31.5 tok/s single stream, 106 tok/s over 4 slots on Qwen3.5-9B Q8_0.
 #            A fresh HIP build against the system ROCm 10.2 (llama.cpp eaa71ea) segfaults inside
 #            hipMemcpyAsync on the warm-up decode of Qwen3/Qwen3.5; a Vulkan build works but gave

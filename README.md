@@ -122,12 +122,25 @@ await rag.aquery("...", param=QueryParam(mode="mix", enable_rerank=True))
 - Clustering runs on the CPU by default: a query has tens of candidates, where
   a GPU brings nothing.
 
-**Measured result: it did not help here** (see Performance). Treat it as an
-experiment, not a default.
+**Measured result: it did not help in our test** (see Performance, section 2,
+which depends on the models used). Treat it as an experiment, not a default.
 
 See [examples/](examples/).
 
 ## Performance
+
+Results come in two kinds, kept apart on purpose:
+
+1. **Model-independent** (headline): speed and blocking recall. These measure
+   the clustering and search, not the quality of any LLM or embedding model.
+2. **Model-dependent** (indicative only): duplicate counts, merge precision,
+   thresholds and the reranker's effect on answers. These were measured with a
+   *small local model* (9B parameters, 8-bit) and depend on it; the full setup
+   is given so they can be reproduced or redone with other models.
+
+### 1. Model-independent results
+
+#### Blocking speed
 
 Blocking step of `dedup` (`benchmarks/bench_blocking.py`): synthetic 768-d
 unit vectors in topics (same-topic cosine ~0.5), 2 % planted near-duplicates
@@ -160,25 +173,13 @@ Where the GPU stops mattering, honestly:
   e-means is 2x-4x faster than sklearn's MiniBatchKMeans, at equal or better recall.
 - The diversity reranker clusters tens of chunks per query: CPU, always.
 
-### Real corpus: UltraDomain `mix`, 20 documents
+#### Blocking recall on a real graph
 
-20 documents of [UltraDomain](https://huggingface.co/datasets/TommyChien/UltraDomain)
-`mix` (161 chunks), ingested by LightRAG 1.5.8 with Qwen3.5-9B Q8_0 (llama.cpp,
-thinking off, 4 096 output tokens max) and bge-m3 embeddings: **7 633 entities**.
-Scripts: `benchmarks/ingest_ultradomain.py`, `serve_local.sh`.
-
-Dedup, name vectors, CPU (e-means CPU, faiss 1.16), whole dry run about 1.2 s
-plus 40 s to embed the names once:
-
-| threshold | merges proposed |
-|---:|---:|
-| 0.88 | 420 |
-| 0.90 | 287 |
-| 0.92 | 186 |
-| 0.95 | 88 |
-
-Blocking recall against exhaustive search, threshold 0.90 (316 true pairs,
-[recall_mix_names.json](benchmarks/results/recall_mix_names.json)):
+Recall is measured against an exhaustive search over the *same* vectors, so it
+describes the blocking, not the embedding model; another model would move the
+figures slightly, not the conclusion. 7 633 entity names from the corpus in
+section 2, threshold 0.90, 316 true pairs
+([recall_mix_names.json](benchmarks/results/recall_mix_names.json)):
 
 | entities per cluster | neighbor clusters | recall | comparisons vs exhaustive |
 |---:|---:|---:|---:|
@@ -188,14 +189,65 @@ Blocking recall against exhaustive search, threshold 0.90 (316 true pairs,
 | 200 | 2 | 0.981 | 25 % |
 
 Small clusters plus 2 neighbors give full recall at the lowest cost, hence the
-default `cluster_size=10`.
+default `cluster_size=10`. The whole dry run took about 1.2 s on the CPU
+(e-means CPU, faiss 1.16).
 
-Precision: 100 merges drawn from the 0.88 plan, stratified by similarity
+### 2. Model-dependent results (small local model, indicative only)
+
+> **Read these numbers as one data point, not as a property of the tool.**
+> Everything below depends on the extraction LLM (which entities exist, how
+> noisy they are, how descriptions are written) and on the embedding model
+> (how similarity scores are spread, so which threshold is safe). A 9B model
+> at 8-bit produces a noisier graph than a large hosted model: relation verbs
+> extracted as entities ("married to", "Is"), many `UNKNOWN` types, and
+> descriptions copied between the two ends of a relation. The same model also
+> judges the QA answers. Redo these measurements with your own models before
+> relying on a threshold.
+
+#### Setup
+
+| | |
+|---|---|
+| Corpus | [UltraDomain](https://huggingface.co/datasets/TommyChien/UltraDomain) `mix.jsonl`, first 20 unique documents (`ud-mix-000` to `019`), 161 chunks |
+| LightRAG | lightrag-hku 1.5.8, file storages (JSON KV, NanoVectorDB, NetworkX); chunks of 1 200 tokens, overlap 100; `llm_model_max_async=4`, `max_parallel_insert=2`; LLM response cache on for ingestion, off for QA |
+| Extraction / answer / judge LLM | Qwen3.5-9B, GGUF `Q8_0` (9.8 GB) |
+| Embedding model | bge-m3, GGUF `f16`, 1 024-d, CLS pooling, used for chunks, entities, entity names and the reranker |
+| GPU | AMD Radeon RX 9060 XT 16 GB (gfx1200), all layers offloaded |
+| Chat server | llama.cpp `llama-server` 1.1.0-dev, commit `35002c6ef`, Unsloth ROCm build (bundles its own HIP runtime); `-ngl 99 -c 98304 -np 4 -fa on --jinja --reasoning-budget 0`: 4 parallel slots of 24 576 tokens, flash attention, the model's Jinja chat template, thinking disabled |
+| Embedding server | llama.cpp `llama-server` 1.1.0-dev, commit `eaa71ea`, HIP build on system ROCm; `-ngl 99 -c 8192 -b 8192 -ub 8192 --embedding --pooling cls` |
+| Sampling | llama-server defaults; LightRAG sends no temperature. Output capped at 4 096 tokens per call (`BENCH_LLM_MAX_TOKENS`); without the cap the model sometimes looped on LaTeX-heavy chunks (up to 12 000 tokens), so a few extractions are truncated |
+| Throughput | 31.5 tokens/s single stream, about 106 tokens/s over 4 slots; ingesting the 20 documents took about 3 h |
+| QA settings | `mode=mix`, `chunk_top_k=20`, `max_total_tokens=16000` (the default 30 000 does not fit a 24 576-token slot) |
+
+Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain.py`,
+`emeans-lightrag dedup/recall --embedding-func local_llm:make_embedding_func`
+(with `PYTHONPATH=benchmarks`), `benchmarks/sample_merges.py`,
+`benchmarks/eval_rerank_qa.py`.
+
+#### Duplicates found
+
+The graph has **7 633 entities**. Merges proposed with name vectors:
+
+| threshold | merges proposed |
+|---:|---:|
+| 0.88 | 420 |
+| 0.90 | 287 |
+| 0.92 | 186 |
+| 0.95 | 88 |
+
+With the stored name + description vectors instead, 55 % of the pairs above
+0.88 had identical descriptions ("Quarks" ~ "Gluons" at 0.975), which is why
+names are compared by default. How often this happens depends on the
+extraction model.
+
+#### Merge precision
+
+100 merges drawn from the 0.88 plan, stratified by similarity
 ([merge_sample_mix.csv](benchmarks/results/merge_sample_mix.csv)). **Draft
 labels, not yet hand-checked** (`draft_label` column; `?` = cannot tell, mostly
 relation verbs extracted as entities, such as "married to" / "married"):
 
-| similarity | merges correct (excluding `?`) |
+| bge-m3 name similarity | merges correct (excluding `?`) |
 |---|---:|
 | 0.88-0.90 | 7/16 (44 %) |
 | 0.90-0.92 | 7/15 (47 %) |
@@ -204,15 +256,18 @@ relation verbs extracted as entities, such as "married to" / "married"):
 
 Typical errors are numbered siblings (TABREF10/11, FIG 1/FIG 14, World War
 I/II, Minor/Major League Baseball) and part-of pairs (ESPN America -> ESPN).
-With this model, **use 0.95 for unattended merges and review the CSV below
-that**; names alone cannot tell numbered siblings apart.
+For bge-m3 this suggests 0.95 for unattended merges and reviewing the CSV
+below it. Another embedding model spreads similarities differently, so
+calibrate the threshold on a sample of your own. Numbered siblings will
+remain a problem with any model: their names differ by one character.
 
-### Diversity reranker, answer quality
+#### Diversity reranker, answer quality
 
 The 45 UltraDomain questions about those 20 documents, each answered twice by
-the same LightRAG (`mode=mix`, `chunk_top_k=20`, 16k-token context, LLM cache
-off): without and with `EmeansDiversityReranker`. The same local model judges
-whether the answer states the reference answer (yes/no)
+the same LightRAG: once without any reranker, once with `EmeansDiversityReranker`
+(relevance = bge-m3 query/chunk cosine; no reranking model such as a
+cross-encoder was used). The same Qwen3.5-9B judges whether the answer states
+the reference answer (yes/no)
 ([rerank_qa_mix.json](benchmarks/results/rerank_qa_mix.json)).
 
 | | judge accuracy | token F1 | median query time | median rerank time |
@@ -225,8 +280,11 @@ Per question: 1 win, 6 losses, 38 ties. At least two of the losses
 judge, so the true gap is smaller, but there is no gain. The reranker keeps
 about half the chunks (859 of 1 697); with a baseline already at 96 %, dropping
 chunks can only lose facts. Its cost is negligible (70 ms, embeddings cached).
-Conclusion: **no measured benefit on this corpus**; it may matter where
-retrieval returns many near-duplicate chunks, which this run does not show.
+
+Limits of this test: 45 questions is a small sample; the judge is the answering
+model; the baseline is near the ceiling. Not tested: a real reranking model
+(e.g. bge-reranker-v2-m3) with and without the diversity step, which is the
+realistic use (`base_rerank_func=`). Conclusion: **no measured benefit here**.
 
 ## Development
 
