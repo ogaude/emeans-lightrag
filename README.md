@@ -119,7 +119,36 @@ See [examples/](examples/).
 
 ## Performance
 
-<!-- BENCHMARK -->
+Blocking step of `dedup` (`benchmarks/bench_blocking.py`): synthetic 768-d
+unit vectors in topics (same-topic cosine ~0.5), 2 % planted near-duplicates
+with cosine 0.90-0.995, threshold 0.92, `k = n/50`, 2 neighbor clusters.
+Wall-clock seconds on an AMD RX 9060 XT (gfx1200, ROCm 10.1, torch 2.14,
+emeans-rocm 0.2.11, Triton assignment) and its host CPU. "total" = clustering
++ candidate verification. Recall against exhaustive search on 2 000 sampled
+rows. Raw data: [benchmarks/results/](benchmarks/results/).
+
+| entities | e-means GPU cluster / total | e-means CPU total | sklearn MiniBatchKMeans total | exhaustive CPU | exhaustive GPU |
+|---:|---:|---:|---:|---:|---:|
+| 10 000 | 0.04 / **0.09** | 1.1 | 2.5 | 0.35 | 0.04 |
+| 50 000 | 0.11 / **0.41** | 3.6 | 15.0 | 8.5 | 0.68 |
+| 200 000 | 0.47 / **1.97** | 32.3 | 60.1 (recall 0.947) | ~136 (est.) | 10.8 |
+| 500 000 | 1.59 / **7.03** | 171.3 | – | ~842 (est.) | 68.0 |
+
+e-means recall was 1.000 at every size, CPU and GPU. Exhaustive CPU above 50 000
+is extrapolated quadratically from the 50 000 run.
+
+Where the GPU stops mattering, honestly:
+
+- **Below ~10 000 entities, do not bother with blocking on a CPU**: one exhaustive
+  matrix product (`--k 1`) is faster than clustering. Most LightRAG graphs built
+  from a few hundred documents are in this range, and there the value of the
+  tool is the review/merge workflow, not speed.
+- **Up to ~50 000 entities a GPU brute-force search is as fast as blocking**;
+  blocking pays off on the GPU from ~200 000 entities (5x at 200k, 10x at 500k).
+- **For the clustering itself, e-means on the GPU is 25x (10k) to 90x (500k)
+  faster than e-means on the CPU** (0.47 s vs 27 s at 200k); on the CPU,
+  e-means is 2x-4x faster than sklearn's MiniBatchKMeans, at equal or better recall.
+- The diversity reranker clusters tens of chunks per query: CPU, always.
 
 ## Development
 

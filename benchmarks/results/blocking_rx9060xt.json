@@ -1,0 +1,275 @@
+{
+  "env": {
+    "python": "3.14.10",
+    "machine": "x86_64",
+    "gpu": "AMD Radeon RX 9060 XT",
+    "torch": "2.14.0+rocm10.1.0"
+  },
+  "args": {
+    "sizes": "2000,10000,50000,200000,500000",
+    "dim": 768,
+    "cluster_size": 50,
+    "neighbor_clusters": 2,
+    "threshold": 0.92,
+    "backends": "gpu,cpu,sklearn",
+    "sklearn_max": 200000,
+    "exhaustive_max": 50000,
+    "out": "benchmarks/out/blocking_rx9060xt.json"
+  },
+  "rows": [
+    {
+      "n": 2000,
+      "d": 768,
+      "k": 40,
+      "backend": "gpu",
+      "detail": {
+        "library": "emeans_rocm",
+        "assignment_backend": "triton",
+        "device": "AMD Radeon RX 9060 XT"
+      },
+      "cold_seconds": 0.9978315279986418,
+      "cluster_seconds": 0.04051253500074381,
+      "verify_seconds": 0.18224553899926832,
+      "total_seconds": 0.22275807400001213,
+      "recall": 1.0,
+      "true_pairs_in_sample": 32,
+      "comparisons": 310011,
+      "exhaustive_cpu_seconds_est": 0.012883646002592286,
+      "exhaustive_gpu_seconds": 1.2084165180021955
+    },
+    {
+      "n": 2000,
+      "d": 768,
+      "k": 40,
+      "backend": "cpu",
+      "detail": {
+        "library": "emeans_rocm"
+      },
+      "cold_seconds": 0.13148519699825556,
+      "cluster_seconds": 0.043643486002110876,
+      "verify_seconds": 0.09141054900101153,
+      "total_seconds": 0.1350540350031224,
+      "recall": 1.0,
+      "true_pairs_in_sample": 32,
+      "comparisons": 308690,
+      "exhaustive_cpu_seconds_est": 0.012883646002592286,
+      "exhaustive_gpu_seconds": 1.2084165180021955
+    },
+    {
+      "n": 2000,
+      "d": 768,
+      "k": 40,
+      "backend": "sklearn",
+      "detail": {},
+      "cold_seconds": 0.837456592998933,
+      "cluster_seconds": 0.25414036700021825,
+      "verify_seconds": 0.09309781800038763,
+      "total_seconds": 0.3472381850006059,
+      "recall": 1.0,
+      "true_pairs_in_sample": 32,
+      "comparisons": 316070,
+      "exhaustive_cpu_seconds_est": 0.012883646002592286,
+      "exhaustive_gpu_seconds": 1.2084165180021955
+    },
+    {
+      "n": 10000,
+      "d": 768,
+      "k": 200,
+      "backend": "gpu",
+      "detail": {
+        "library": "emeans_rocm",
+        "assignment_backend": "triton",
+        "device": "AMD Radeon RX 9060 XT"
+      },
+      "cold_seconds": 0.04312344099889742,
+      "cluster_seconds": 0.03592223499799729,
+      "verify_seconds": 0.05632842499835533,
+      "total_seconds": 0.09225065999635262,
+      "recall": 1.0,
+      "true_pairs_in_sample": 63,
+      "comparisons": 1572951,
+      "exhaustive_cpu_seconds_est": 0.3545697840017965,
+      "exhaustive_gpu_seconds": 0.036091926998778945
+    },
+    {
+      "n": 10000,
+      "d": 768,
+      "k": 200,
+      "backend": "cpu",
+      "detail": {
+        "library": "emeans_rocm"
+      },
+      "cold_seconds": 1.0014923519993317,
+      "cluster_seconds": 0.9774359069997445,
+      "verify_seconds": 0.15771672300252249,
+      "total_seconds": 1.135152630002267,
+      "recall": 1.0,
+      "true_pairs_in_sample": 63,
+      "comparisons": 1570632,
+      "exhaustive_cpu_seconds_est": 0.3545697840017965,
+      "exhaustive_gpu_seconds": 0.036091926998778945
+    },
+    {
+      "n": 10000,
+      "d": 768,
+      "k": 200,
+      "backend": "sklearn",
+      "detail": {},
+      "cold_seconds": 2.515245897000568,
+      "cluster_seconds": 2.2874290459985787,
+      "verify_seconds": 0.16328891800003476,
+      "total_seconds": 2.4507179639986134,
+      "recall": 1.0,
+      "true_pairs_in_sample": 63,
+      "comparisons": 1608178,
+      "exhaustive_cpu_seconds_est": 0.3545697840017965,
+      "exhaustive_gpu_seconds": 0.036091926998778945
+    },
+    {
+      "n": 50000,
+      "d": 768,
+      "k": 1000,
+      "backend": "gpu",
+      "detail": {
+        "library": "emeans_rocm",
+        "assignment_backend": "triton",
+        "device": "AMD Radeon RX 9060 XT"
+      },
+      "cold_seconds": 0.1243311750004068,
+      "cluster_seconds": 0.11436787400089088,
+      "verify_seconds": 0.29746040900135995,
+      "total_seconds": 0.41182828300225083,
+      "recall": 1.0,
+      "true_pairs_in_sample": 65,
+      "comparisons": 7827980,
+      "exhaustive_cpu_seconds_est": 8.461327207998693,
+      "exhaustive_gpu_seconds": 0.6756271539998124
+    },
+    {
+      "n": 50000,
+      "d": 768,
+      "k": 1000,
+      "backend": "cpu",
+      "detail": {
+        "library": "emeans_rocm"
+      },
+      "cold_seconds": 3.2868541049974738,
+      "cluster_seconds": 2.9854591279981832,
+      "verify_seconds": 0.6350740529996983,
+      "total_seconds": 3.6205331809978816,
+      "recall": 1.0,
+      "true_pairs_in_sample": 65,
+      "comparisons": 7831731,
+      "exhaustive_cpu_seconds_est": 8.461327207998693,
+      "exhaustive_gpu_seconds": 0.6756271539998124
+    },
+    {
+      "n": 50000,
+      "d": 768,
+      "k": 1000,
+      "backend": "sklearn",
+      "detail": {},
+      "cold_seconds": 12.349695706998318,
+      "cluster_seconds": 11.429622362000373,
+      "verify_seconds": 3.580675967001298,
+      "total_seconds": 15.010298329001671,
+      "recall": 1.0,
+      "true_pairs_in_sample": 65,
+      "comparisons": 876985507,
+      "exhaustive_cpu_seconds_est": 8.461327207998693,
+      "exhaustive_gpu_seconds": 0.6756271539998124
+    },
+    {
+      "n": 200000,
+      "d": 768,
+      "k": 4000,
+      "backend": "gpu",
+      "detail": {
+        "library": "emeans_rocm",
+        "assignment_backend": "triton",
+        "device": "AMD Radeon RX 9060 XT"
+      },
+      "cold_seconds": 0.5633383439999307,
+      "cluster_seconds": 0.470820710001135,
+      "verify_seconds": 1.4946918129971891,
+      "total_seconds": 1.9655125229983241,
+      "recall": 1.0,
+      "true_pairs_in_sample": 75,
+      "comparisons": 31287989,
+      "exhaustive_cpu_seconds_est": 135.78071036800975,
+      "exhaustive_gpu_seconds": 10.798635047998687
+    },
+    {
+      "n": 200000,
+      "d": 768,
+      "k": 4000,
+      "backend": "cpu",
+      "detail": {
+        "library": "emeans_rocm"
+      },
+      "cold_seconds": 26.811384230997646,
+      "cluster_seconds": 27.1525073039993,
+      "verify_seconds": 5.1267570039999555,
+      "total_seconds": 32.279264307999256,
+      "recall": 1.0,
+      "true_pairs_in_sample": 75,
+      "comparisons": 31298701,
+      "exhaustive_cpu_seconds_est": 135.78071036800975,
+      "exhaustive_gpu_seconds": 10.798635047998687
+    },
+    {
+      "n": 200000,
+      "d": 768,
+      "k": 4000,
+      "backend": "sklearn",
+      "detail": {},
+      "cold_seconds": 53.53959089899945,
+      "cluster_seconds": 51.917447775002074,
+      "verify_seconds": 8.171990096998343,
+      "total_seconds": 60.08943787200042,
+      "recall": 0.9466666666666667,
+      "true_pairs_in_sample": 75,
+      "comparisons": 735358809,
+      "exhaustive_cpu_seconds_est": 135.78071036800975,
+      "exhaustive_gpu_seconds": 10.798635047998687
+    },
+    {
+      "n": 500000,
+      "d": 768,
+      "k": 10000,
+      "backend": "gpu",
+      "detail": {
+        "library": "emeans_rocm",
+        "assignment_backend": "triton",
+        "device": "AMD Radeon RX 9060 XT"
+      },
+      "cold_seconds": 1.6028881310012366,
+      "cluster_seconds": 1.5938362130000314,
+      "verify_seconds": 5.438454802002525,
+      "total_seconds": 7.032291015002556,
+      "recall": 1.0,
+      "true_pairs_in_sample": 77,
+      "comparisons": 78280966,
+      "exhaustive_cpu_seconds_est": 842.2653824000008,
+      "exhaustive_gpu_seconds": 67.98112053500154
+    },
+    {
+      "n": 500000,
+      "d": 768,
+      "k": 10000,
+      "backend": "cpu",
+      "detail": {
+        "library": "emeans_rocm"
+      },
+      "cold_seconds": 142.55486997299886,
+      "cluster_seconds": 142.43481989000065,
+      "verify_seconds": 28.855439828999806,
+      "total_seconds": 171.29025971900046,
+      "recall": 1.0,
+      "true_pairs_in_sample": 77,
+      "comparisons": 78211387,
+      "exhaustive_cpu_seconds_est": 842.2653824000008,
+      "exhaustive_gpu_seconds": 67.98112053500154
+    }
+  ]
+}
