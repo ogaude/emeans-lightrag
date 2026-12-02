@@ -1,0 +1,101 @@
+{
+  "env": {
+    "python": "3.14.10",
+    "machine": "x86_64",
+    "gpu": "AMD Radeon RX 9060 XT",
+    "torch": "2.14.0+rocm10.1.0"
+  },
+  "args": {
+    "sizes": "10000,50000,200000,500000",
+    "dim": 768,
+    "cluster_size": 10,
+    "neighbor_clusters": 2,
+    "threshold": 0.95,
+    "backends": "gpu",
+    "sklearn_max": 200000,
+    "exhaustive_max": 50000,
+    "out": "benchmarks/results/blocking_rx9060xt_v4_fp16probe.json"
+  },
+  "rows": [
+    {
+      "n": 10000,
+      "d": 768,
+      "k": 1000,
+      "backend": "gpu",
+      "detail": {
+        "library": "emeans_rocm",
+        "assignment_backend": "triton",
+        "device": "AMD Radeon RX 9060 XT"
+      },
+      "cold_seconds": 1.1527883180024219,
+      "cluster_seconds": 0.04741044899856206,
+      "verify_seconds": 0.5823830739973346,
+      "total_seconds": 0.6297935229958966,
+      "recall": 1.0,
+      "true_pairs_in_sample": 43,
+      "comparisons": 380694,
+      "exhaustive_cpu_seconds_est": 0.34458074800204486,
+      "exhaustive_gpu_seconds": 1.1702065540011972
+    },
+    {
+      "n": 50000,
+      "d": 768,
+      "k": 5000,
+      "backend": "gpu",
+      "detail": {
+        "library": "emeans_rocm",
+        "assignment_backend": "triton",
+        "device": "AMD Radeon RX 9060 XT"
+      },
+      "cold_seconds": 0.28499941500194836,
+      "cluster_seconds": 0.1485543719973066,
+      "verify_seconds": 0.17615217899583513,
+      "total_seconds": 0.3247065509931417,
+      "recall": 1.0,
+      "true_pairs_in_sample": 50,
+      "comparisons": 1929543,
+      "exhaustive_cpu_seconds_est": 8.513378126001044,
+      "exhaustive_gpu_seconds": 0.6716101729980437
+    },
+    {
+      "n": 200000,
+      "d": 768,
+      "k": 20000,
+      "backend": "gpu",
+      "detail": {
+        "library": "emeans_rocm",
+        "assignment_backend": "triton",
+        "device": "AMD Radeon RX 9060 XT"
+      },
+      "cold_seconds": 0.811482232005801,
+      "cluster_seconds": 0.8031281889998354,
+      "verify_seconds": 0.8530769710050663,
+      "total_seconds": 1.6562051600049017,
+      "recall": 1.0,
+      "true_pairs_in_sample": 50,
+      "comparisons": 7728391,
+      "exhaustive_cpu_seconds_est": 136.97752292791847,
+      "exhaustive_gpu_seconds": 10.427597682995838
+    },
+    {
+      "n": 500000,
+      "d": 768,
+      "k": 50000,
+      "backend": "gpu",
+      "detail": {
+        "library": "emeans_rocm",
+        "assignment_backend": "triton",
+        "device": "AMD Radeon RX 9060 XT"
+      },
+      "cold_seconds": 3.30368795600225,
+      "cluster_seconds": 3.268016539994278,
+      "verify_seconds": 3.1484747340000467,
+      "total_seconds": 6.416491273994325,
+      "recall": 1.0,
+      "true_pairs_in_sample": 61,
+      "comparisons": 19290050,
+      "exhaustive_cpu_seconds_est": 852.5073852004425,
+      "exhaustive_gpu_seconds": 65.97081510700082
+    }
+  ]
+}

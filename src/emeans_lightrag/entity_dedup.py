@@ -46,7 +46,7 @@ from typing import Any
 
 import numpy as np
 
-from ._backend import ClusterResult, _normalize, cluster, nearest_centroids
+from ._backend import ClusterResult, _normalize, cluster, gpu_available, nearest_centroids
 
 GRAPH_FIELD_SEP = "<SEP>"
 
@@ -309,41 +309,122 @@ def blocked_pairs(
     k = clustering.centroids.shape[0]
     codes = None if config.cross_type else _type_codes(types, n)
 
-    members = [np.flatnonzero(labels == c) for c in range(k)]
     m = min(k, 1 + max(0, config.neighbor_clusters))
     probes = (
         nearest_centroids(x, clustering.centroids, m, device="gpu" if clustering.backend == "gpu" else "cpu")
         if m > 1
         else labels.reshape(-1, 1)
     )
-    # Group rows by each probed cluster: row i "visits" cluster c.
-    # Vectorized: unique (cluster, row) keys sorted by cluster, then split.
+    home, visitors = _cluster_lists(labels, probes, k)
+    device = "gpu" if clustering.backend == "gpu" and gpu_available() else "cpu"
+    pairs, comparisons = _verify_blocks(x, home, visitors, config.threshold, codes, device=device)
+    return PairSearch(pairs, comparisons, clustering, k)
+
+
+def _cluster_lists(labels: np.ndarray, probes: np.ndarray, k: int) -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """Members of each cluster, and the rows that visit it (members included)."""
+    n = labels.shape[0]
+    order = np.argsort(labels, kind="stable")
+    bounds = np.searchsorted(labels[order], np.arange(k + 1))
+    home = [order[bounds[c] : bounds[c + 1]] for c in range(k)]
+    # Row i "visits" cluster c: unique (cluster, row) keys sorted by cluster, then split.
     cand = np.concatenate([labels.reshape(-1, 1), probes], axis=1).astype(np.int64)
     keys = np.unique(cand.ravel() * n + np.repeat(np.arange(n, dtype=np.int64), cand.shape[1]))
     key_cluster, key_row = keys // n, keys % n
-    bounds = np.searchsorted(key_cluster, np.arange(k + 1))
-    visitors = [key_row[bounds[c] : bounds[c + 1]] for c in range(k)]
+    vb = np.searchsorted(key_cluster, np.arange(k + 1))
+    visitors = [key_row[vb[c] : vb[c + 1]] for c in range(k)]
+    return home, visitors
 
-    found: dict[tuple[int, int], float] = {}
-    comparisons = 0
-    for c in range(k):
-        home = members[c]
-        vis = visitors[c]
-        if home.size == 0 or vis.size == 0:
-            continue
-        sims = x[vis] @ x[home].T  # (visitors, home)
-        comparisons += sims.size
-        rows, cols = np.nonzero(sims >= config.threshold)
-        for r, col in zip(rows.tolist(), cols.tolist(), strict=True):
-            i, j = int(vis[r]), int(home[col])
-            if i == j:
-                continue
-            if codes is not None and codes[i] != codes[j]:
-                continue
-            key = (i, j) if i < j else (j, i)
-            found[key] = float(sims[r, col])
-    pairs = [(i, j, s) for (i, j), s in sorted(found.items())]
-    return PairSearch(pairs, comparisons, clustering, k)
+
+def _pad(lists: Sequence[np.ndarray], width: int) -> np.ndarray:
+    out = np.full((len(lists), width), -1, dtype=np.int64)
+    for b, a in enumerate(lists):
+        out[b, : a.size] = a
+    return out
+
+
+def _verify_blocks(
+    x: np.ndarray,
+    home: Sequence[np.ndarray],
+    visitors: Sequence[np.ndarray],
+    threshold: float,
+    codes: np.ndarray | None,
+    device: str = "cpu",
+    max_elements: int = 1 << 27,
+) -> tuple[list[tuple[int, int, float]], int]:
+    """Exact cosine of every (visitor, member) pair of every cluster, batched.
+
+    Clusters are sorted by size and processed in groups padded to a common
+    shape, so each group is one batched matrix product (torch on the GPU,
+    numpy on the CPU) instead of one small product per cluster. Returns the
+    pairs ``i < j`` above ``threshold`` (same type unless ``codes`` is None)
+    and the number of similarities computed (padding excluded).
+    """
+    n = x.shape[0]
+    # Split clusters too big for one block (e.g. k = 1) into visitor chunks.
+    blocks_h: list[np.ndarray] = []
+    blocks_v: list[np.ndarray] = []
+    for h, v in zip(home, visitors, strict=True):
+        step = max(1, min(max_elements // max(1, h.size), max_elements // (x.shape[1] * 2)))
+        for s0 in range(0, max(1, v.size), step):
+            blocks_h.append(h)
+            blocks_v.append(v[s0 : s0 + step])
+    home, visitors = blocks_h, blocks_v
+    sizes = [(h.size, v.size) for h, v in zip(home, visitors, strict=True)]
+    live = [c for c, (h, v) in enumerate(sizes) if h and v]
+    comparisons = int(sum(sizes[c][0] * sizes[c][1] for c in live))
+    live.sort(key=lambda c: (sizes[c][1], sizes[c][0]))
+
+    torch = None
+    if device == "gpu":
+        import torch
+
+        xt = torch.from_numpy(np.ascontiguousarray(x)).to("cuda")
+    d = x.shape[1]
+    found_keys: list[np.ndarray] = []
+    found_sims: list[np.ndarray] = []
+    start = 0
+    while start < len(live):
+        # Grow the group while the padded block (and its gathered vectors) fit the budget.
+        end = start + 1
+        vmax, hmax = sizes[live[start]][1], sizes[live[start]][0]
+        while end < len(live):
+            v2, h2 = max(vmax, sizes[live[end]][1]), max(hmax, sizes[live[end]][0])
+            b = end - start + 1
+            if b * v2 * h2 > max_elements or b * (v2 + h2) * d > max_elements:
+                break
+            vmax, hmax, end = v2, h2, end + 1
+        group = live[start:end]
+        start = end
+        vi = _pad([visitors[c] for c in group], vmax)  # (B, V)
+        hi = _pad([home[c] for c in group], hmax)  # (B, H)
+        if torch is not None:
+            vt, ht = torch.from_numpy(vi).to("cuda"), torch.from_numpy(hi).to("cuda")
+            sims = torch.bmm(xt[vt.clamp(min=0)], xt[ht.clamp(min=0)].transpose(1, 2))
+            hit = (sims >= threshold) & (vt >= 0).unsqueeze(2) & (ht >= 0).unsqueeze(1)
+            b_idx, r, col = (t.cpu().numpy() for t in torch.nonzero(hit, as_tuple=True))
+            vals = sims[hit].float().cpu().numpy()
+        else:
+            sims = np.matmul(x[np.maximum(vi, 0)], x[np.maximum(hi, 0)].transpose(0, 2, 1))
+            hit = (sims >= threshold) & (vi >= 0)[:, :, None] & (hi >= 0)[:, None, :]
+            b_idx, r, col = np.nonzero(hit)
+            vals = sims[b_idx, r, col]
+        i, j = vi[b_idx, r], hi[b_idx, col]
+        keep = i != j
+        if codes is not None:
+            keep &= codes[i] == codes[j]
+        i, j, vals = i[keep], j[keep], vals[keep]
+        found_keys.append(np.minimum(i, j) * n + np.maximum(i, j))
+        found_sims.append(vals.astype(np.float64))
+
+    if not found_keys:
+        return [], comparisons
+    keys = np.concatenate(found_keys)
+    sims_all = np.concatenate(found_sims)
+    keys, first = np.unique(keys, return_index=True)  # a pair met in two clusters is kept once
+    return [(int(a), int(b), float(s)) for a, b, s in zip(keys // n, keys % n, sims_all[first], strict=True)], (
+        comparisons
+    )
 
 
 def exhaustive_pairs(

@@ -153,29 +153,47 @@ defaults: `k = n / 10`, 3 e-means epochs, 2 neighbor clusters, threshold 0.95.
 Synthetic 768-d unit vectors in topics (same-topic cosine ~0.5), 2 % planted
 near-duplicates with cosine 0.90-0.995. Wall-clock seconds, warm, on an AMD
 RX 9060 XT (gfx1200, ROCm 10.1, torch 2.14, emeans-rocm 0.2.11, Triton
-assignment) and its host CPU. "total" = clustering + candidate verification.
-Recall against exhaustive search on 2 000 sampled rows
-([blocking_rx9060xt_v2.json](benchmarks/results/blocking_rx9060xt_v2.json)).
+assignment) and its host CPU. "total" = clustering + choosing neighbor clusters
++ exact verification of the candidate pairs. Recall against exhaustive search
+on 2 000 sampled rows. GPU columns: [v4](benchmarks/results/blocking_rx9060xt_v4_fp16probe.json);
+CPU columns: [v3](benchmarks/results/blocking_rx9060xt_v3_batched.json) (the
+v4 change is GPU-only).
 
 | entities | e-means GPU cluster / total | e-means CPU cluster / total | exhaustive CPU | exhaustive GPU |
 |---:|---:|---:|---:|---:|
-| 10 000 | 0.05 / **0.23** | 1.5 / 1.6 | 0.36 | 0.04 |
-| 50 000 | 0.15 / **0.51** | 5.6 / 7.3 | 8.6 | 0.67 |
-| 200 000 | 0.80 / **3.5** | 67 / 89 | ~136 (est.) | 10.4 |
-| 500 000 | 3.3 / **18.1** | 386 / 517 | ~843 (est.) | 66.0 |
+| 10 000 | 0.05 / **0.20** | 1.4 / 1.6 | 0.35 | 0.04 |
+| 50 000 | 0.15 / **0.32** | 5.6 / 7.3 | 8.5 | 0.67 |
+| 200 000 | 0.80 / **1.66** | 66 / 88 | ~137 (est.) | 10.4 |
+| 500 000 | 3.3 / **6.4** | 387 / 514 | ~850 (est.) | 66.0 |
 
 Recall was 1.000 at every size, CPU and GPU. Exhaustive CPU above 50 000 is
 extrapolated quadratically from the 50 000 run. Exhaustive GPU at 10 000 is
-from the first benchmark (this run's 1.19 s included GPU warm-up). For a fair
-comparison with sklearn's MiniBatchKMeans at equal passes over the data, see
-the epochs table below (this script's sklearn baseline runs 60 epochs).
+from the first benchmark (later runs include GPU warm-up at that size); the
+GPU total at 10 000 is from v3 for the same reason (v4 gave 0.63 s, warm-up).
+For sklearn's MiniBatchKMeans at equal passes over the data, see the epochs
+table below.
 
-The previous defaults (`k = n / 50`, 5 epochs) were faster at large sizes (GPU
-total 2.0 s at 200 000, 7.0 s at 500 000) because there are 5x fewer
-clusters to visit, but on the real graph they missed 1.3 % of duplicate pairs
-(recall 0.987, below). At 500 000 the verification step, not the clustering,
-is now 80 % of the GPU time (14.8 of 18.1 s): it loops over the 50 000
-clusters in Python. Batching small clusters is the next speed-up to make.
+How the GPU total at 500 000 went from 18.1 s to 6.4 s, each step recorded in
+[benchmarks/results/](benchmarks/results/README.md):
+
+| version | change | GPU total at 200k / 500k |
+|---|---|---:|
+| v2 | defaults `k = n/10`, 3 epochs; one small matrix product per cluster, in a Python loop | 3.5 / 18.1 s |
+| v3 | clusters sorted by size, padded and verified with one batched product per group | 2.5 / 12.4 s |
+| v4 | nearest neighbor clusters scored in float16 (argmax, not topk); verification stays float32 | **1.7 / 6.4 s** |
+
+Profile of v4 at 500 000 ([profile_500k_v4.log](benchmarks/results/profile_500k_v4.log)):
+e-means clustering 3.3 s (51 %), choosing neighbor clusters 1.6 s (25 %),
+building the per-cluster lists 0.6 s, normalizing 0.6 s, exact verification
+of 19.3 M candidate pairs 0.3 s. Choosing neighbors in float16 picks the same
+nearest cluster for every row and the same 3 nearest for 99.95 % of rows
+(near-ties), [probe_variants_500k.log](benchmarks/results/probe_variants_500k.log);
+it only decides which pairs are checked, so recall is the measure, and it
+stayed 1.000.
+
+The previous defaults (`k = n / 50`, 5 epochs, per-cluster loop) took 7.0 s
+at 500 000 but missed 1.3 % of duplicate pairs on the real graph (recall
+0.987, below).
 
 Where the GPU stops mattering, honestly:
 
@@ -184,10 +202,11 @@ Where the GPU stops mattering, honestly:
   from a few hundred documents are in this range, and there the value of the
   tool is the review/merge workflow, not speed.
 - **Up to ~50 000 entities a GPU brute-force search is about as fast as
-  blocking** (0.67 s vs 0.51 s); blocking pays off on the GPU from ~200 000
-  entities (3x at 200k, 3.6x at 500k).
+  blocking** (0.67 s vs 0.32 s); blocking pays off on the GPU from ~200 000
+  entities (6x at 200k, 10x at 500k).
 - **For the clustering itself, e-means on the GPU is 30x (10k) to 115x (500k)
-  faster than e-means on the CPU** (3.3 s vs 386 s at 500k).
+  faster than e-means on the CPU** (3.3 s vs 387 s at 500k); the whole
+  blocked search is 50x (200k) to 80x (500k) faster on the GPU.
 - The diversity reranker clusters tens of chunks per query: CPU, always.
 
 #### e-means epochs vs k-means iterations

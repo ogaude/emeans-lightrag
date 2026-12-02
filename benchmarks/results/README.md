@@ -6,6 +6,10 @@ Every run behind a number in the top-level README is kept here.
 |---|---|---|
 | `blocking_rx9060xt.{json,log}` | blocking speed, first defaults (`k = n/50`, 5 epochs, threshold 0.92) | `bench_blocking.py` |
 | `blocking_rx9060xt_v2.{json,log}` | blocking speed, current defaults (`k = n/10`, 3 epochs, threshold 0.95) | `bench_blocking.py` |
+| `blocking_rx9060xt_v3_batched.{json,log}` | v3: batched exact verification (GPU + CPU) | `bench_blocking.py` |
+| `blocking_rx9060xt_v4_fp16probe.{json,log}` | v4: float16 neighbor-cluster choice (GPU only) | `bench_blocking.py` |
+| `profile_500k_v3.{json,log}`, `profile_500k_v4.{json,log}` | per-stage GPU time at 500k, before / after v4 | `profile_blocking.py` |
+| `probe_variants_500k.log` | neighbor-cluster choice: float32/float16/bfloat16, topk vs argmax, agreement with float32 | inline script (see git log) |
 | `epochs_rx9060xt.{json,log}` | e-means epochs vs k-means iterations, real names + synthetic 50k-500k | `bench_epochs.py` |
 | `epochs_real_names_check.json` | first epochs run, real names only (sanity check) | `bench_epochs.py` |
 | `recall_mix_names.json` | blocking recall sweep, real graph, bge-m3 names | `emeans-lightrag recall` |
