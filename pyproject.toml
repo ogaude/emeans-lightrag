@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "emeans-lightrag"
+dynamic = ["version"]
+description = "e-means for LightRAG: embedding-based entity deduplication and a diversity reranker"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "ogaude", email = "ogaude.code@proton.me" }]
+keywords = ["lightrag", "rag", "knowledge-graph", "entity-resolution", "deduplication", "e-means", "clustering", "rocm"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "lightrag-hku>=1.4.9",
+  "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+# e-means on CPU (faiss.contrib.e_means ships in faiss-cpu >= 1.16.0).
+emeans = ["faiss-cpu>=1.16.0"]
+# e-means on GPU through the ROCm fork. Install a ROCm (or CUDA) torch FIRST:
+# torch is deliberately not listed, pip would otherwise pull the default CUDA wheel.
+gpu = ["emeans-rocm>=0.2.5"]
+# Benchmark baselines.
+bench = ["scikit-learn>=1.5", "faiss-cpu>=1.16.0"]
+
+[project.scripts]
+emeans-lightrag = "emeans_lightrag.cli:main"
+
+[project.urls]
+Source = "https://github.com/ogaude/emeans-lightrag"
+
+[tool.hatch.version]
+path = "src/emeans_lightrag/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/emeans_lightrag"]
+
+[dependency-groups]
+dev = ["pytest>=8.4", "pytest-asyncio>=1.0", "ruff>=0.6", "scikit-learn>=1.5", "faiss-cpu>=1.16.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--strict-markers"
+markers = [
+  "gpu: needs torch with a visible GPU and e-means (local only)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

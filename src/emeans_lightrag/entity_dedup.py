@@ -1,0 +1,600 @@
+"""Find and merge near-duplicate entities in a LightRAG knowledge graph.
+
+LightRAG merges extracted entities only when their normalized names are equal,
+so spelling variants ("OpenAI" / "Open AI" / "OpenAI Inc.") stay separate
+nodes. This module proposes merge groups from the entity embeddings that the
+entity vector storage already holds, and applies them through
+``LightRAG.amerge_entities``.
+
+Pipeline:
+
+1. **Collect** every entity name from the graph storage (``iter_labels`` when
+   the backend has it, else ``get_all_labels``), its type and chunk count from
+   the graph / chunk-tracking storage, and its vector from the entity vector
+   storage (``get_vectors_by_ids`` on ``"ent-" + md5(name)``). Entities without
+   a stored vector are reported and skipped.
+2. **Block** with e-means: cluster the unit-norm vectors into ``k`` clusters
+   (default ``n / cluster_size``). Each entity is compared only with entities
+   whose home cluster is its own or one of its ``neighbor_clusters`` nearest
+   other clusters, which catches pairs that straddle a cluster boundary.
+3. **Verify** each candidate pair with the exact cosine similarity against
+   ``threshold``. Pairs across entity types are dropped unless ``cross_type``.
+4. **Group** with union-find. The target of each group is the member with the
+   most chunk references, then the shortest name, then the first name in sort
+   order. Groups larger than ``max_group_size`` are reported with
+   ``needs_review`` and not applied: single-linkage chains can join entities
+   that are not similar to each other.
+5. **Apply** (opt-in) group by group with ``rag.amerge_entities``, appending
+   one JSON line per group to a log; a rerun with the same log skips the
+   groups already done, so an interrupted run resumes.
+
+The plan is read-only. Only :func:`apply_plan` writes, and it writes through
+the public merge API, inside LightRAG's admin write gate.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import math
+import time
+from collections.abc import Iterable, Sequence
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from ._backend import ClusterResult, _normalize, cluster, nearest_centroids
+
+GRAPH_FIELD_SEP = "<SEP>"
+
+
+# --------------------------------------------------------------------------- #
+# Data model
+# --------------------------------------------------------------------------- #
+
+
+@dataclass
+class DedupConfig:
+    threshold: float = 0.92
+    """Minimum cosine similarity for a pair to be merged."""
+    cluster_size: int = 50
+    """Target average cluster size; ``k = ceil(n / cluster_size)`` unless ``k`` is set."""
+    k: int | None = None
+    """Number of e-means clusters. Overrides ``cluster_size``."""
+    neighbor_clusters: int = 2
+    """Also compare each entity with entities of its N nearest other clusters."""
+    cross_type: bool = False
+    """Allow merges across different ``entity_type`` values."""
+    max_group_size: int = 10
+    """Groups above this size are flagged ``needs_review`` and not applied."""
+    backend: str = "auto"
+    """Clustering backend: auto, gpu, cpu, numpy or sklearn (see ``_backend``)."""
+    seed: int = 1234
+    nepochs: int = 5
+
+    def resolve_k(self, n: int) -> int:
+        if n <= 0:
+            return 1
+        if self.k is not None:
+            return max(1, min(int(self.k), n))
+        return max(1, min(n, math.ceil(n / max(1, self.cluster_size))))
+
+
+@dataclass
+class EntityRecord:
+    name: str
+    entity_type: str
+    chunk_count: int
+    description: str = ""
+
+
+@dataclass
+class MergeGroup:
+    group_id: str
+    target: str
+    sources: list[str]
+    entity_type: str
+    size: int
+    min_similarity: float
+    max_similarity: float
+    needs_review: bool
+    pairs: list[tuple[str, str, float]] = field(default_factory=list)
+
+
+@dataclass
+class DedupPlan:
+    config: DedupConfig
+    n_entities: int
+    n_without_vector: int
+    k: int
+    cluster_backend: str
+    cluster_detail: dict[str, Any]
+    n_comparisons: int
+    n_pairs: int
+    groups: list[MergeGroup]
+    timings: dict[str, float]
+    without_vector: list[str] = field(default_factory=list)
+
+    @property
+    def n_merges(self) -> int:
+        return sum(len(g.sources) for g in self.groups if not g.needs_review)
+
+    def to_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        data["n_merges"] = self.n_merges
+        data["n_groups"] = len(self.groups)
+        data["n_groups_needs_review"] = sum(g.needs_review for g in self.groups)
+        return data
+
+    def write_json(self, path: str | Path) -> None:
+        Path(path).write_text(json.dumps(self.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def write_csv(self, path: str | Path) -> None:
+        """One row per source -> target, with the best similarity to any group member."""
+        with open(path, "w", newline="", encoding="utf-8") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(["group_id", "target", "source", "entity_type", "similarity", "group_size", "needs_review"])
+            for g in self.groups:
+                best: dict[str, float] = {}
+                for a, b, s in g.pairs:
+                    for name in (a, b):
+                        best[name] = max(best.get(name, -1.0), s)
+                for src in g.sources:
+                    writer.writerow(
+                        [g.group_id, g.target, src, g.entity_type, f"{best.get(src, 0.0):.4f}", g.size, g.needs_review]
+                    )
+
+    @classmethod
+    def read_json(cls, path: str | Path) -> DedupPlan:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        groups = [MergeGroup(**{**g, "pairs": [tuple(p) for p in g["pairs"]]}) for g in data["groups"]]
+        known = {f for f in cls.__dataclass_fields__}
+        kwargs = {k: v for k, v in data.items() if k in known and k not in ("config", "groups")}
+        return cls(config=DedupConfig(**data["config"]), groups=groups, **kwargs)
+
+
+# --------------------------------------------------------------------------- #
+# 1. Collect
+# --------------------------------------------------------------------------- #
+
+
+def entity_vector_id(name: str) -> str:
+    """The entity vector id LightRAG writes: ``"ent-" + md5(name)``."""
+    return "ent-" + hashlib.md5(name.encode("utf-8")).hexdigest()
+
+
+async def _all_labels(graph, batch_size: int) -> list[str]:
+    iter_labels = getattr(graph, "iter_labels", None)
+    if iter_labels is not None:
+        try:
+            labels: list[str] = []
+            async for batch in iter_labels(batch_size):
+                labels.extend(batch)
+            return labels
+        except Exception as exc:  # StorageCapabilityError on backends without it
+            if type(exc).__name__ != "StorageCapabilityError":
+                raise
+    return list(await graph.get_all_labels())
+
+
+def _chunk_count(node: dict[str, Any] | None, tracked: dict[str, Any] | None) -> int:
+    if tracked and isinstance(tracked.get("chunk_ids"), list):
+        return len(tracked["chunk_ids"])
+    raw = (node or {}).get("source_id") or ""
+    return len([c for c in str(raw).split(GRAPH_FIELD_SEP) if c])
+
+
+async def collect_entities(rag, batch_size: int = 1000) -> tuple[list[EntityRecord], np.ndarray, list[str]]:
+    """Every entity with a stored vector, its vectors (float32), and the names without one.
+
+    Works on any storage combination: it only uses ``iter_labels`` /
+    ``get_all_labels``, ``get_nodes_batch``, ``entity_chunks.get_by_ids`` and
+    ``get_vectors_by_ids``.
+    """
+    graph = rag.chunk_entity_relation_graph
+    labels = sorted(set(await _all_labels(graph, batch_size)))
+    tracking = getattr(rag, "entity_chunks", None)
+
+    records: list[EntityRecord] = []
+    vectors: list[np.ndarray] = []
+    missing: list[str] = []
+    for start in range(0, len(labels), batch_size):
+        names = labels[start : start + batch_size]
+        nodes = await graph.get_nodes_batch(names)
+        tracked_rows: list[Any] = [None] * len(names)
+        if tracking is not None:
+            try:
+                tracked_rows = list(await tracking.get_by_ids(names))
+            except Exception:
+                tracked_rows = [None] * len(names)
+        ids = [entity_vector_id(n) for n in names]
+        vecs = await rag.entities_vdb.get_vectors_by_ids(ids)
+        for name, vid, tracked in zip(names, ids, tracked_rows, strict=True):
+            vec = vecs.get(vid)
+            if vec is None or len(vec) == 0:
+                missing.append(name)
+                continue
+            node = nodes.get(name) or {}
+            records.append(
+                EntityRecord(
+                    name=name,
+                    entity_type=str(node.get("entity_type") or "UNKNOWN"),
+                    chunk_count=_chunk_count(node, tracked if isinstance(tracked, dict) else None),
+                    description=str(node.get("description") or "")[:200],
+                )
+            )
+            vectors.append(np.asarray(vec, dtype=np.float32))
+    mat = np.vstack(vectors) if vectors else np.zeros((0, 0), dtype=np.float32)
+    return records, mat, missing
+
+
+# --------------------------------------------------------------------------- #
+# 2-3. Block and verify
+# --------------------------------------------------------------------------- #
+
+
+@dataclass
+class PairSearch:
+    pairs: list[tuple[int, int, float]]  # i < j
+    n_comparisons: int
+    clustering: ClusterResult | None
+    k: int
+
+
+def _type_codes(types: Sequence[str] | None, n: int) -> np.ndarray | None:
+    if types is None:
+        return None
+    _, codes = np.unique(np.asarray(types, dtype=object).astype(str), return_inverse=True)
+    return codes.reshape(n)
+
+
+def blocked_pairs(
+    vectors: np.ndarray,
+    types: Sequence[str] | None,
+    config: DedupConfig,
+    clustering: ClusterResult | None = None,
+) -> PairSearch:
+    """Candidate pairs above ``config.threshold`` found through e-means blocking.
+
+    Entity ``i`` is compared with every entity ``j`` whose home cluster is
+    ``i``'s home cluster or one of ``i``'s ``neighbor_clusters`` nearest other
+    clusters. ``clustering`` can be passed to reuse one clustering across
+    several thresholds.
+    """
+    x = _normalize(vectors)
+    n = x.shape[0]
+    k = config.resolve_k(n)
+    if n < 2:
+        return PairSearch([], 0, None, k)
+    if clustering is None:
+        clustering = cluster(x, k, backend=config.backend, seed=config.seed, nepochs=config.nepochs)
+    labels = clustering.labels
+    k = clustering.centroids.shape[0]
+    codes = None if config.cross_type else _type_codes(types, n)
+
+    members = [np.flatnonzero(labels == c) for c in range(k)]
+    m = min(k, 1 + max(0, config.neighbor_clusters))
+    probes = nearest_centroids(x, clustering.centroids, m) if m > 1 else labels.reshape(-1, 1)
+    # Group rows by each probed cluster: row i "visits" cluster c.
+    visitors: list[list[int]] = [[] for _ in range(k)]
+    for i in range(n):
+        seen = {int(labels[i])}
+        visitors[int(labels[i])].append(i)
+        for c in probes[i]:
+            c = int(c)
+            if c not in seen:
+                seen.add(c)
+                visitors[c].append(i)
+
+    found: dict[tuple[int, int], float] = {}
+    comparisons = 0
+    for c in range(k):
+        home = members[c]
+        vis = np.asarray(visitors[c], dtype=np.int64)
+        if home.size == 0 or vis.size == 0:
+            continue
+        sims = x[vis] @ x[home].T  # (visitors, home)
+        comparisons += sims.size
+        rows, cols = np.nonzero(sims >= config.threshold)
+        for r, col in zip(rows.tolist(), cols.tolist(), strict=True):
+            i, j = int(vis[r]), int(home[col])
+            if i == j:
+                continue
+            if codes is not None and codes[i] != codes[j]:
+                continue
+            key = (i, j) if i < j else (j, i)
+            found[key] = float(sims[r, col])
+    pairs = [(i, j, s) for (i, j), s in sorted(found.items())]
+    return PairSearch(pairs, comparisons, clustering, k)
+
+
+def exhaustive_pairs(
+    vectors: np.ndarray,
+    types: Sequence[str] | None,
+    threshold: float,
+    cross_type: bool = False,
+    rows: Iterable[int] | None = None,
+    chunk: int = 2048,
+) -> list[tuple[int, int, float]]:
+    """All pairs above ``threshold`` (brute force, chunked).
+
+    With ``rows`` only pairs touching those rows are returned: that is the
+    sampled ground truth :func:`blocking_recall` uses.
+    """
+    x = _normalize(vectors)
+    n = x.shape[0]
+    codes = None if cross_type else _type_codes(types, n)
+    query = np.arange(n) if rows is None else np.asarray(sorted(set(rows)), dtype=np.int64)
+    found: dict[tuple[int, int], float] = {}
+    for start in range(0, query.size, chunk):
+        q = query[start : start + chunk]
+        sims = x[q] @ x.T
+        rr, cc = np.nonzero(sims >= threshold)
+        for r, j in zip(rr.tolist(), cc.tolist(), strict=True):
+            i = int(q[r])
+            if i == j or (codes is not None and codes[i] != codes[j]):
+                continue
+            key = (i, j) if i < j else (j, i)
+            found[key] = float(sims[r, j])
+    return [(i, j, s) for (i, j), s in sorted(found.items())]
+
+
+@dataclass
+class RecallResult:
+    k: int
+    neighbor_clusters: int
+    threshold: float
+    sample_size: int
+    true_pairs: int
+    found_pairs: int
+    recall: float
+    comparisons: int
+    comparison_fraction: float  # comparisons / (n*(n-1)/2)... counted as ordered visitor x home products
+    cluster_seconds: float
+    backend: str
+
+
+def blocking_recall(
+    vectors: np.ndarray,
+    types: Sequence[str] | None,
+    config: DedupConfig,
+    sample_size: int = 2000,
+    seed: int = 0,
+    clustering: ClusterResult | None = None,
+) -> RecallResult:
+    """Recall of the blocking step against exhaustive search, on a row sample.
+
+    Ground truth is every pair above the threshold that touches one of
+    ``sample_size`` random rows (exact search over all rows). Recall is the
+    share of those pairs the blocked search also finds.
+    """
+    n = vectors.shape[0]
+    rng = np.random.default_rng(seed)
+    sample = np.arange(n) if sample_size >= n else rng.choice(n, size=sample_size, replace=False)
+    truth = exhaustive_pairs(vectors, types, config.threshold, config.cross_type, rows=sample)
+    search = blocked_pairs(vectors, types, config, clustering=clustering)
+    found = {(i, j) for i, j, _ in search.pairs}
+    hit = sum(1 for i, j, _ in truth if (i, j) in found)
+    total = n * (n - 1) / 2 or 1
+    return RecallResult(
+        k=search.k,
+        neighbor_clusters=config.neighbor_clusters,
+        threshold=config.threshold,
+        sample_size=int(sample.size),
+        true_pairs=len(truth),
+        found_pairs=hit,
+        recall=(hit / len(truth)) if truth else 1.0,
+        comparisons=search.n_comparisons,
+        comparison_fraction=search.n_comparisons / total,
+        cluster_seconds=search.clustering.seconds if search.clustering else 0.0,
+        backend=search.clustering.backend if search.clustering else "none",
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 4. Group
+# --------------------------------------------------------------------------- #
+
+
+class _UnionFind:
+    def __init__(self, n: int) -> None:
+        self.parent = list(range(n))
+
+    def find(self, a: int) -> int:
+        while self.parent[a] != a:
+            self.parent[a] = self.parent[self.parent[a]]
+            a = self.parent[a]
+        return a
+
+    def union(self, a: int, b: int) -> None:
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            self.parent[max(ra, rb)] = min(ra, rb)
+
+
+def choose_target(members: Sequence[EntityRecord]) -> EntityRecord:
+    """Most chunk references, then shortest name, then first in sort order."""
+    return min(members, key=lambda r: (-r.chunk_count, len(r.name), r.name))
+
+
+def group_id_for(target: str, sources: Iterable[str]) -> str:
+    payload = json.dumps([target, sorted(sources)], ensure_ascii=False)
+    return hashlib.sha1(payload.encode("utf-8")).hexdigest()[:12]
+
+
+def build_groups(
+    records: Sequence[EntityRecord],
+    pairs: Sequence[tuple[int, int, float]],
+    max_group_size: int = 10,
+) -> list[MergeGroup]:
+    uf = _UnionFind(len(records))
+    for i, j, _ in pairs:
+        uf.union(i, j)
+    by_root: dict[int, list[int]] = {}
+    for i, j, _ in pairs:
+        for a in (i, j):
+            by_root.setdefault(uf.find(a), [])
+    for idx in range(len(records)):
+        root = uf.find(idx)
+        if root in by_root:
+            by_root[root].append(idx)
+    pairs_by_root: dict[int, list[tuple[int, int, float]]] = {}
+    for p in pairs:
+        pairs_by_root.setdefault(uf.find(p[0]), []).append(p)
+
+    groups: list[MergeGroup] = []
+    for root, idxs in by_root.items():
+        members = [records[i] for i in idxs]
+        target = choose_target(members)
+        sources = sorted(r.name for r in members if r.name != target.name)
+        gpairs = pairs_by_root[root]
+        sims = [s for _, _, s in gpairs]
+        types = sorted({r.entity_type for r in members})
+        groups.append(
+            MergeGroup(
+                group_id=group_id_for(target.name, sources),
+                target=target.name,
+                sources=sources,
+                entity_type=types[0] if len(types) == 1 else "|".join(types),
+                size=len(members),
+                min_similarity=round(min(sims), 6),
+                max_similarity=round(max(sims), 6),
+                needs_review=len(members) > max_group_size,
+                pairs=[(records[i].name, records[j].name, round(s, 6)) for i, j, s in gpairs],
+            )
+        )
+    groups.sort(key=lambda g: (-g.size, g.target))
+    return groups
+
+
+# --------------------------------------------------------------------------- #
+# Plan / apply
+# --------------------------------------------------------------------------- #
+
+
+async def plan_dedup(rag, config: DedupConfig | None = None) -> DedupPlan:
+    """Read-only: collect, block, verify and group. Never writes to ``rag``."""
+    config = config or DedupConfig()
+    timings: dict[str, float] = {}
+    t0 = time.perf_counter()
+    records, vectors, missing = await collect_entities(rag)
+    timings["collect"] = time.perf_counter() - t0
+    plan = plan_from_vectors(records, vectors, config)
+    plan.timings = {**timings, **plan.timings}
+    plan.n_without_vector = len(missing)
+    plan.without_vector = missing
+    return plan
+
+
+def plan_from_vectors(records: Sequence[EntityRecord], vectors: np.ndarray, config: DedupConfig) -> DedupPlan:
+    """The pure part of :func:`plan_dedup`, usable without a LightRAG instance."""
+    t0 = time.perf_counter()
+    search = blocked_pairs(vectors, [r.entity_type for r in records], config)
+    t1 = time.perf_counter()
+    groups = build_groups(records, search.pairs, config.max_group_size)
+    t2 = time.perf_counter()
+    clustering = search.clustering
+    return DedupPlan(
+        config=config,
+        n_entities=len(records),
+        n_without_vector=0,
+        k=search.k,
+        cluster_backend=clustering.backend if clustering else "none",
+        cluster_detail=dict(clustering.detail) if clustering else {},
+        n_comparisons=search.n_comparisons,
+        n_pairs=len(search.pairs),
+        groups=groups,
+        timings={
+            "cluster": clustering.seconds if clustering else 0.0,
+            "block_and_verify": t1 - t0,
+            "group": t2 - t1,
+        },
+    )
+
+
+def read_done_groups(log_path: str | Path) -> set[str]:
+    done: set[str] = set()
+    path = Path(log_path)
+    if not path.exists():
+        return done
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue  # a line cut by a crash: the group is retried
+        if entry.get("status") in ("done", "skipped"):
+            done.add(entry["group_id"])
+    return done
+
+
+async def apply_plan(
+    rag,
+    plan: DedupPlan,
+    log_path: str | Path,
+    *,
+    include_needs_review: bool = False,
+    stop_on_error: bool = False,
+) -> dict[str, int]:
+    """Merge every group with ``rag.amerge_entities``, logging one JSON line per group.
+
+    Resumable: groups whose ``group_id`` the log already records as ``done``
+    or ``skipped`` are not touched again. Before each merge the sources are
+    re-checked against the graph: a source that no longer exists (merged in an
+    earlier, interrupted run, or deleted since the plan) is dropped from the
+    call, and a group with no source left is logged ``skipped``.
+    """
+    done = read_done_groups(log_path)
+    graph = rag.chunk_entity_relation_graph
+    counts = {"done": 0, "skipped": 0, "failed": 0, "already_done": 0, "needs_review": 0}
+    with open(log_path, "a", encoding="utf-8") as log:
+
+        def write(entry: dict[str, Any]) -> None:
+            entry["time"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            log.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            log.flush()
+
+        for g in plan.groups:
+            if g.group_id in done:
+                counts["already_done"] += 1
+                continue
+            if g.needs_review and not include_needs_review:
+                counts["needs_review"] += 1
+                continue
+            present = [s for s in g.sources if await graph.has_node(s)]
+            if not present:
+                write(
+                    {
+                        "group_id": g.group_id,
+                        "target": g.target,
+                        "sources": g.sources,
+                        "status": "skipped",
+                        "reason": "no source entity left in the graph",
+                    }
+                )
+                counts["skipped"] += 1
+                continue
+            try:
+                await rag.amerge_entities(source_entities=present, target_entity=g.target)
+            except Exception as exc:
+                write(
+                    {
+                        "group_id": g.group_id,
+                        "target": g.target,
+                        "sources": present,
+                        "status": "failed",
+                        "error": f"{type(exc).__name__}: {exc}",
+                    }
+                )
+                counts["failed"] += 1
+                if stop_on_error:
+                    raise
+                continue
+            write({"group_id": g.group_id, "target": g.target, "sources": present, "status": "done"})
+            counts["done"] += 1
+    return counts
