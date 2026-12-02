@@ -230,6 +230,39 @@ def _nearest_centroids(x: np.ndarray, centroids: np.ndarray, m: int, chunk: int 
     return out
 
 
-def nearest_centroids(x: np.ndarray, centroids: np.ndarray, m: int) -> np.ndarray:
-    """Public wrapper: ``m`` nearest centroids per row by inner product, best first."""
-    return _nearest_centroids(_normalize(x), np.ascontiguousarray(centroids, dtype=np.float32), m)
+def _nearest_centroids_torch(x: np.ndarray, centroids: np.ndarray, m: int) -> np.ndarray:
+    import torch
+
+    c = torch.from_numpy(centroids).to("cuda")
+    out = np.empty((x.shape[0], m), dtype=np.int64)
+    step = max(1024, int(1e9 // (4 * centroids.shape[0])))  # ~1 GB of similarities per chunk
+    for start in range(0, x.shape[0], step):
+        xt = torch.from_numpy(x[start : start + step]).to("cuda")
+        out[start : start + step] = torch.topk(xt @ c.T, m, dim=1).indices.cpu().numpy()
+    return out
+
+
+def _nearest_centroids_faiss(x: np.ndarray, centroids: np.ndarray, m: int) -> np.ndarray:
+    import faiss
+
+    index = faiss.IndexFlatIP(centroids.shape[1])
+    index.add(centroids)
+    _, idx = index.search(x, m)
+    return idx.astype(np.int64)
+
+
+def nearest_centroids(x: np.ndarray, centroids: np.ndarray, m: int, device: str = "auto") -> np.ndarray:
+    """``m`` nearest centroids per row by inner product, best first.
+
+    ``device="gpu"`` uses torch on the GPU; ``"cpu"`` uses Faiss when it is
+    installed, else numpy; ``"auto"`` picks the GPU when one is visible.
+    """
+    x = _normalize(x)
+    centroids = np.ascontiguousarray(centroids, dtype=np.float32)
+    m = min(m, centroids.shape[0])
+    if device == "gpu" or (device == "auto" and gpu_available()):
+        return _nearest_centroids_torch(x, centroids, m)
+    try:
+        return _nearest_centroids_faiss(x, centroids, m)
+    except ImportError:
+        return _nearest_centroids(x, centroids, m)

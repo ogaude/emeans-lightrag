@@ -277,23 +277,24 @@ def blocked_pairs(
 
     members = [np.flatnonzero(labels == c) for c in range(k)]
     m = min(k, 1 + max(0, config.neighbor_clusters))
-    probes = nearest_centroids(x, clustering.centroids, m) if m > 1 else labels.reshape(-1, 1)
+    probes = (
+        nearest_centroids(x, clustering.centroids, m, device="gpu" if clustering.backend == "gpu" else "cpu")
+        if m > 1
+        else labels.reshape(-1, 1)
+    )
     # Group rows by each probed cluster: row i "visits" cluster c.
-    visitors: list[list[int]] = [[] for _ in range(k)]
-    for i in range(n):
-        seen = {int(labels[i])}
-        visitors[int(labels[i])].append(i)
-        for c in probes[i]:
-            c = int(c)
-            if c not in seen:
-                seen.add(c)
-                visitors[c].append(i)
+    # Vectorized: unique (cluster, row) keys sorted by cluster, then split.
+    cand = np.concatenate([labels.reshape(-1, 1), probes], axis=1).astype(np.int64)
+    keys = np.unique(cand.ravel() * n + np.repeat(np.arange(n, dtype=np.int64), cand.shape[1]))
+    key_cluster, key_row = keys // n, keys % n
+    bounds = np.searchsorted(key_cluster, np.arange(k + 1))
+    visitors = [key_row[bounds[c] : bounds[c + 1]] for c in range(k)]
 
     found: dict[tuple[int, int], float] = {}
     comparisons = 0
     for c in range(k):
         home = members[c]
-        vis = np.asarray(visitors[c], dtype=np.int64)
+        vis = visitors[c]
         if home.size == 0 or vis.size == 0:
             continue
         sims = x[vis] @ x[home].T  # (visitors, home)
