@@ -1,8 +1,11 @@
 # Recorded benchmark results
 
 Every run behind a number in the top-level README and the upstream design note
-is kept here, except the server throughput note (see the README's setup
-table). Older runs stay for history; the README cites the current ones.
+is kept here. Not recorded as a run: the GGUF file size (read from disk) and
+the epoch counts of the first runs (`blocking_rx9060xt.json`, and 5 epochs for
+`recall_mix_names*.json`, the code default when they were committed:
+520e7d0 and 15e2fcc, before 6cca078). Older runs stay for history; the README
+cites the current ones.
 
 | file | what | script |
 |---|---|---|
@@ -23,6 +26,7 @@ table). Older runs stay for history; the README cites the current ones.
 | `merge_sample_mix.csv`, `merge_sample_mix_gemma.csv` | 100 labelled merges per model | `sample_merges.py` |
 | `rerank_qa_mix.json` | reranker QA, 45 questions, answers and scores | `eval_rerank_qa.py` |
 | `plans/plan_mix_*.json.gz` | dedup plans on the real graph: stored vectors (`plan_mix_<t>`), bge-m3 names (`plan_mix_names_<t>`), embeddinggemma-2 names (`plan_mix_gemma_<t>`); 5 epochs, except `*_3ep` (current defaults; counts in `plans_3ep.log`) | `emeans-lightrag dedup` |
+| `logs/llama_chat_mix.log.gz` | chat server log of the ingestion and QA (token counts, 4 096-token cap hits, per-slot speed) | `serve_local.sh chat` |
 | `logs/ingest_mix_part{1,2}.log.gz` | LightRAG ingestion of the 20 documents (part 2 = after the restart with the output cap) | `ingest_ultradomain.py` |
 | `logs/rerank_qa_mix.log.gz` | console log of the reranker QA run | `eval_rerank_qa.py` |
 

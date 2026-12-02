@@ -103,7 +103,8 @@ plan.write_csv("plan.csv")
 await apply_plan(rag, plan, "dedup_log.jsonl")
 ```
 
-Full tool documentation (safety, residues, limits):
+Operator guide (threshold, safety, limits), as prepared for upstream; its
+banner lists where this package differs:
 [docs/README_ENTITY_DEDUP.md](docs/README_ENTITY_DEDUP.md).
 
 ## Diversity reranker
@@ -170,7 +171,8 @@ CPU columns use emeans-rocm's CPU path. With `faiss.contrib.e_means` (faiss
 1.16, the library the upstream port uses) the CPU totals were 0.61 / 6.9 / 101 s
 at 10 000 / 50 000 / 200 000 against 0.39 / 8.4 / ~135 s exhaustive
 ([blocking_cpu_faiss_emeans.json](benchmarks/results/blocking_cpu_faiss_emeans.json)).
-On a CPU, blocking beats all pairs by only 1.2-1.6x: with `k = n / 10` the
+On a CPU, blocking beats all pairs by only 1.2-1.7x from 50 000 entities on,
+and is slower at 10 000: with `k = n / 10` the
 clustering itself grows about quadratically. The large gain is on the GPU.
 
 Recall was 1.000 at every size, CPU and GPU. Exhaustive CPU above 50 000 is
@@ -199,9 +201,11 @@ nearest cluster for every row and the same 3 nearest for 99.95 % of rows
 it only decides which pairs are checked, so recall is the measure, and it
 stayed 1.000.
 
-The previous defaults (`k = n / 50`, 5 epochs, per-cluster loop) took 7.0 s
-at 500 000 but missed 1.3 % of duplicate pairs on the real graph (recall
-0.987, below).
+The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in
+[the first run](benchmarks/results/blocking_rx9060xt.json), which used threshold
+0.92 and did not record its epoch count, so it is not a like-for-like
+comparison. On the real graph, 50 entities per cluster miss 1.3 % of the
+duplicate pairs (recall 0.987, below).
 
 Where the GPU stops mattering, honestly:
 
@@ -246,12 +250,12 @@ clustering time only, warm
 - **2-3 e-means epochs reach the tightness of k-means run to convergence**,
   and on the real names they exceed it (Lloyd stops improving after about 10
   iterations at 0.774). One epoch is not enough: same-cluster recall drops to
-  0.68-0.88. Hence the default of **3 epochs** (`--epochs`), down from 5: on
+  0.68-0.92. Hence the default of **3 epochs** (`--epochs`), down from 5: on
   the GPU at 50 000 to 500 000 synthetic vectors, clustering is 1.5-1.7x faster
   with the same recall. On the 7 633 real names it is not: clustering takes
   0.03 s either way, and same-cluster recall was 0.931 at 3 epochs against
   0.971 at 5 (with 2 neighbor clusters, 0.993 against 0.996).
-- With the default 2 neighbor clusters, recall was 0.99-1.00 for every method
+- With the default 2 neighbor clusters, recall was 0.986-1.000 for every method
   and step count at or above 2: the neighbors absorb clustering differences.
   What e-means buys is speed, not more duplicates found.
 - Read the GPU k-means times with care: it is a plain torch Lloyd loop (full
@@ -288,8 +292,8 @@ model's similarity distribution. With embeddinggemma at 0.90, where 9 179
 pairs qualify (mostly unrelated names), the defaults reach only 0.903
 ([recall_mix_names_gemma_0.90_3ep.json](benchmarks/results/recall_mix_names_gemma_0.90_3ep.json)).
 Such a threshold is useless for dedup anyway, but run `recall` when you
-change models. The whole dry run took about 1.2 s on the CPU
-(e-means CPU, faiss 1.16).
+change models. A dry run at the defaults spends about 1.1 s in its stages on
+the CPU (e-means CPU, faiss 1.16; per-stage times in the `_3ep` plan files).
 
 ### 2. Model-dependent results (small local model, indicative only)
 
@@ -314,8 +318,8 @@ change models. The whole dry run took about 1.2 s on the CPU
 | GPU | AMD Radeon RX 9060 XT 16 GB (gfx1200), all layers offloaded |
 | Chat server | llama.cpp `llama-server` 1.1.0-dev, commit `35002c6ef`, Unsloth ROCm build (bundles its own HIP runtime); `-ngl 99 -c 98304 -np 4 -fa on --jinja --reasoning-budget 0`: 4 parallel slots of 24 576 tokens, flash attention, the model's Jinja chat template, thinking disabled |
 | Embedding server | llama.cpp `llama-server`; `serve_local.sh` defaults to the same Unsloth build as the chat server, but which binary served this run was not logged; `-ngl 99 -c 8192 -b 8192 -ub 8192 --embedding --pooling cls` |
-| Sampling | llama-server defaults; LightRAG sends no temperature. Output capped at 4 096 tokens per call (`BENCH_LLM_MAX_TOKENS`); without the cap the model sometimes looped on LaTeX-heavy chunks (over 12 000 tokens: 12 445 in one call), so a few extractions are truncated |
-| Throughput | not measured; the chat log shows about 25 tokens/s per slot with 4 slots busy; ingesting the 20 documents took about 3 h |
+| Sampling | llama-server defaults; LightRAG sends no temperature. Output capped at 4 096 tokens per call (`BENCH_LLM_MAX_TOKENS`); without the cap the model sometimes looped on LaTeX-heavy chunks (over 12 000 tokens: 12 445 in one call), so capped outputs are truncated: 112 of the 595 generations in the chat server log stopped at the cap ([logs/llama_chat_mix.log.gz](benchmarks/results/logs/llama_chat_mix.log.gz)) |
+| Throughput | not benchmarked; the chat server log shows about 24 tokens/s per slot (median, generations over 500 tokens) with 4 slots busy. Ingestion: part 2 took 2.2 h (8 053 s, [logs/ingest_mix_part2.log.gz](benchmarks/results/logs/ingest_mix_part2.log.gz)); part 1, interrupted, was not timed |
 | QA settings | `mode=mix`, `chunk_top_k=20`, `max_total_tokens=16000` (the default 30 000 does not fit a 24 576-token slot) |
 
 Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain.py`,
@@ -403,8 +407,8 @@ albums).
 What carries over to other models, and what does not:
 
 - **Carries over:** compare names rather than stored vectors; blocking with
-  small clusters and 2 neighbors keeps recall at 0.997-1.000 at the useful
-  threshold;
+  small clusters and 2 neighbors kept recall at 0.997-1.000 (measured at
+  0.90 for bge-m3 and 0.97 for embeddinggemma-2);
   names alone cannot separate numbered siblings, so pairs near the threshold
   need review (or a check of their descriptions).
 - **Does not carry over:** the threshold itself (0.95 for bge-m3 at 91 % precision,
