@@ -69,8 +69,12 @@ async def test_cross_type_merges_jaguars(working_dir):
 
 @pytest.mark.parametrize(
     "mode_args",
-    [["--vectors", "stored"], ["--embedding-func", "_fixture:make_embedding_func"]],
-    ids=["stored-vectors-no-embedding", "name-vectors"],
+    [
+        ["--vectors", "stored"],
+        ["--embedding-func", "_fixture:make_embedding_func"],
+        ["--name-embedding-func", "_fixture:make_wide_embedding_func"],
+    ],
+    ids=["stored-vectors-no-embedding", "name-vectors", "names-other-model-other-dim"],
 )
 def test_cli_dry_run_changes_nothing(working_dir, tmp_path, capsys, mode_args):
     before = (working_dir / "graph_chunk_entity_relation.graphml").read_bytes()

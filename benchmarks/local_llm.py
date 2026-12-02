@@ -48,3 +48,23 @@ def make_embedding_func() -> EmbeddingFunc:
         max_token_size=8192,
         func=partial(openai_embed.func, model=EMBED_MODEL, base_url=EMBED_URL, api_key="local"),
     )
+
+
+GEMMA_URL = os.getenv("BENCH_GEMMA_URL", "http://127.0.0.1:8183/v1")
+GEMMA_PREFIX = "task: sentence similarity | query: "
+
+
+def make_gemma_embedding_func() -> EmbeddingFunc:
+    """Second embedding model for the dedup comparison: EmbeddingGemma-2 Q8_0, 768-d.
+
+    EmbeddingGemma expects a task prompt; entity names are compared with the
+    "sentence similarity" prompt from its model card.
+    """
+
+    async def embed(texts, **kwargs):
+        kwargs.pop("context", None)
+        return await openai_embed.func(
+            [GEMMA_PREFIX + t for t in texts], model="embeddinggemma-2", base_url=GEMMA_URL, api_key="local"
+        )
+
+    return EmbeddingFunc(embedding_dim=768, max_token_size=2048, func=embed)

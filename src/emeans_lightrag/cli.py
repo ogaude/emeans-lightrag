@@ -64,9 +64,14 @@ def _detect_embedding_dim(working_dir: str, workspace: str) -> int | None:
 def _import_attr(spec: str) -> Any:
     module_name, _, attr = spec.partition(":")
     if not attr:
-        raise SystemExit(f"--embedding-func must look like 'package.module:attribute', got {spec!r}")
+        raise SystemExit(f"an embedding function must look like 'package.module:attribute', got {spec!r}")
     obj = getattr(importlib.import_module(module_name), attr)
     return obj() if callable(obj) and not hasattr(obj, "embedding_dim") else obj
+
+
+def _name_embedder(args: argparse.Namespace):
+    """The function that embeds entity names, when it differs from the rag's own."""
+    return _import_attr(args.name_embedding_func) if args.name_embedding_func else None
 
 
 def _env_embedding_func():
@@ -167,14 +172,16 @@ async def _dedup(args: argparse.Namespace) -> int:
             "and pass it with --from-report to apply exactly what you reviewed.",
             file=sys.stderr,
         )
-    needs_names = args.vectors == "names" and not args.from_report
+    needs_names = args.vectors == "names" and not args.from_report and not args.name_embedding_func
     rag = _build_rag(args, need_embedding=args.apply or needs_names)
     await rag.initialize_storages()
     try:
         if args.from_report:
             plan = DedupPlan.read_json(args.from_report)
         else:
-            plan = await plan_dedup(rag, _config_from_args(args), name_cache=args.name_cache)
+            plan = await plan_dedup(
+                rag, _config_from_args(args), name_cache=args.name_cache, name_embedding_func=_name_embedder(args)
+            )
         _print_plan(plan, args.show)
         if args.out:
             plan.write_json(args.out)
@@ -195,12 +202,13 @@ async def _dedup(args: argparse.Namespace) -> int:
 
 
 async def _recall(args: argparse.Namespace) -> int:
-    rag = _build_rag(args, need_embedding=args.vectors == "names")
+    rag = _build_rag(args, need_embedding=args.vectors == "names" and not args.name_embedding_func)
     await rag.initialize_storages()
     try:
         records, vectors, missing = await collect_entities(rag, fetch_vectors=args.vectors == "stored")
         if args.vectors == "names":
-            vectors = await embed_names(rag.embedding_func, [r.name for r in records], cache_path=args.name_cache)
+            embedder = _name_embedder(args) or rag.embedding_func
+            vectors = await embed_names(embedder, [r.name for r in records], cache_path=args.name_cache)
     finally:
         await rag.finalize_storages()
     types = [r.entity_type for r in records]
@@ -256,7 +264,12 @@ def _common(p: argparse.ArgumentParser) -> None:
         help="compare embeddings of the entity names (default; embeds each name once) or the stored "
         "name+description vectors (no embedding calls, but entities sharing a description look alike)",
     )
-    p.add_argument("--name-cache", help=".npz file caching name embeddings between runs")
+    p.add_argument("--name-cache", help=".npz file caching name embeddings between runs (one file per model)")
+    p.add_argument(
+        "--name-embedding-func",
+        help="'package.module:attr' embedding the names with another model than the rag's (any dimension); "
+        "the rag's own function is then only needed for --apply",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:

@@ -81,6 +81,11 @@ identical descriptions, e.g. "Quarks" ~ "Gluons" at 0.975. `--vectors stored`
 is still available: it needs no embedding model at all (only the dimension,
 read from `vdb_entities.json` or `--embedding-dim` / `EMBEDDING_DIM`).
 
+Names can be embedded with another model than the graph's
+(`--name-embedding-func package.module:factory`, any dimension); the graph's own
+embedding function is then only needed for `--apply`. Thresholds are
+model-specific: calibrate one per model.
+
 No LLM is ever called. The name mode and `--apply` need the real embedding
 function (a merge re-embeds the merged entity): on
 lightrag-hku >= 1.5 it is built from `EMBEDDING_*` in `.env` (install
@@ -189,7 +194,13 @@ section 2, threshold 0.90, 316 true pairs
 | 200 | 2 | 0.981 | 25 % |
 
 Small clusters plus 2 neighbors give full recall at the lowest cost, hence the
-default `cluster_size=10`. The whole dry run took about 1.2 s on the CPU
+default `cluster_size=10`. The same holds with a second embedding model
+(embeddinggemma-2, section 2): recall 1.000 at its working threshold 0.97 with
+the defaults. One caveat: recall drops when the threshold falls in the dense
+part of a model's similarity distribution. With embeddinggemma at 0.90, where
+9 179 pairs qualify (mostly unrelated names), the defaults reach only 0.925.
+Such a threshold is useless for dedup anyway, but run `recall` when you
+change models. The whole dry run took about 1.2 s on the CPU
 (e-means CPU, faiss 1.16).
 
 ### 2. Model-dependent results (small local model, indicative only)
@@ -257,9 +268,54 @@ relation verbs extracted as entities, such as "married to" / "married"):
 Typical errors are numbered siblings (TABREF10/11, FIG 1/FIG 14, World War
 I/II, Minor/Major League Baseball) and part-of pairs (ESPN America -> ESPN).
 For bge-m3 this suggests 0.95 for unattended merges and reviewing the CSV
-below it. Another embedding model spreads similarities differently, so
-calibrate the threshold on a sample of your own. Numbered siblings will
-remain a problem with any model: their names differ by one character.
+below it. Another embedding model spreads similarities differently (next
+section), so calibrate the threshold on a sample of your own.
+
+#### A second embedding model
+
+To see which of these conclusions depend on bge-m3, the entity names of the
+same graph were embedded with **embeddinggemma-2** (GGUF `Q8_0`, 768-d, the
+model's `task: sentence similarity | query: ` prompt, same Unsloth
+`llama-server` build, `-ngl 99 -c 8192 -b 8192 -ub 8192 --embedding`; served by
+`benchmarks/serve_local.sh embed2`, factory `local_llm:make_gemma_embedding_func`,
+passed with `--name-embedding-func`). Nothing had to be re-ingested.
+
+Thresholds do not transfer between models. Two *random* entity names score a
+median cosine of 0.35 with bge-m3 but 0.80 with embeddinggemma and its prompt
+(0.65 without it). So the models are compared at a similar number of proposed
+merges, not at the same threshold. Sample precision with draft labels (as
+above; the samples are stratified by similarity, so the rows above a
+threshold are an approximation of the plan at that threshold;
+[merge_sample_mix_gemma.csv](benchmarks/results/merge_sample_mix_gemma.csv)):
+
+| model | threshold | merges proposed | sample correct (excl. `?`) |
+|---|---:|---:|---:|
+| bge-m3 | 0.88 | 420 | 62/86 (72 %) |
+| bge-m3 | 0.92 | 186 | 48/55 (87 %) |
+| bge-m3 | 0.95 | 88 | 31/34 (91 %) |
+| embeddinggemma-2 | 0.97 | 388 | 65/84 (77 %) |
+| embeddinggemma-2 | 0.98 | 240 | 52/58 (90 %) |
+| embeddinggemma-2 | 0.985 | 178 | 40/42 (95 %) |
+| embeddinggemma-2 | 0.99 | 119 | 28/29 (97 %) |
+
+The two models agree on only 54-67 % of their merges (bge-m3 0.88/0.92/0.95
+against embeddinggemma 0.97/0.98/0.985). At a comparable number of merges
+embeddinggemma was somewhat more precise here, on small draft-labelled
+samples. The error types are the same with both: numbered or ordinal siblings
+(Humphrey (V)/(VI), Tom Baker 1930s/1960s pitcher, Antenucci15a/e) and
+part-of or variant names (LSTM-CNN-CRF -> LSTM-CRF, a series vs one of its
+albums).
+
+What carries over to other models, and what does not:
+
+- **Carries over:** compare names rather than stored vectors; blocking with
+  small clusters and 2 neighbors keeps full recall at the useful threshold;
+  names alone cannot separate numbered siblings, so pairs near the threshold
+  need review (or a check of their descriptions).
+- **Does not carry over:** the threshold itself (0.95 for bge-m3, about 0.985
+  for embeddinggemma-2 at similar precision), merge counts and precision
+  percentages. Calibrate on a labelled sample of your own graph with your
+  own models.
 
 #### Diversity reranker, answer quality
 

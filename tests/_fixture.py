@@ -67,6 +67,17 @@ def make_embedding_func():
     return EmbeddingFunc(embedding_dim=EMBED_DIM, max_token_size=8192, func=_embed)
 
 
+def make_wide_embedding_func():
+    """Same similarities in another dimension (2x), standing in for a second embedding model."""
+    from lightrag.utils import EmbeddingFunc
+
+    async def wide(texts, **kw):
+        v = await _embed(texts, **kw)
+        return np.concatenate([v, v], axis=1)
+
+    return EmbeddingFunc(embedding_dim=2 * EMBED_DIM, max_token_size=8192, func=wide)
+
+
 def make_rag(working_dir: str | Path):
     from lightrag import LightRAG
 

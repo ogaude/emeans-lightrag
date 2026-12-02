@@ -509,11 +509,17 @@ def build_groups(
 # --------------------------------------------------------------------------- #
 
 
-async def plan_dedup(rag, config: DedupConfig | None = None, name_cache: str | Path | None = None) -> DedupPlan:
+async def plan_dedup(
+    rag,
+    config: DedupConfig | None = None,
+    name_cache: str | Path | None = None,
+    name_embedding_func=None,
+) -> DedupPlan:
     """Read-only: collect, block, verify and group. Never writes to ``rag``.
 
     With ``config.vectors == "names"`` (default) every entity name is embedded
-    once with ``rag.embedding_func`` (cached in ``name_cache`` when given).
+    once with ``name_embedding_func`` (default ``rag.embedding_func``; any
+    dimension), cached in ``name_cache`` when given.
     """
     config = config or DedupConfig()
     if config.vectors not in ("names", "stored"):
@@ -525,7 +531,8 @@ async def plan_dedup(rag, config: DedupConfig | None = None, name_cache: str | P
     timings["collect"] = time.perf_counter() - t0
     if by_name:
         t1 = time.perf_counter()
-        vectors = await embed_names(rag.embedding_func, [r.name for r in records], config.embed_batch_size, name_cache)
+        embedder = name_embedding_func or rag.embedding_func
+        vectors = await embed_names(embedder, [r.name for r in records], config.embed_batch_size, name_cache)
         timings["embed_names"] = time.perf_counter() - t1
     plan = plan_from_vectors(records, vectors, config)
     plan.timings = {**timings, **plan.timings}
