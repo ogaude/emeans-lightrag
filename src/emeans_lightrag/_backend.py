@@ -188,7 +188,7 @@ def cluster(
     *,
     backend: str = "auto",
     seed: int = 1234,
-    nepochs: int = 5,
+    nepochs: int = 3,
 ) -> ClusterResult:
     """Cluster rows of ``x`` (normalized here) into ``k`` clusters.
 

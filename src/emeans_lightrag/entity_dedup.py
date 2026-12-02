@@ -79,7 +79,8 @@ class DedupConfig:
     description is copied from the relation) then look near-identical."""
     embed_batch_size: int = 128
     seed: int = 1234
-    nepochs: int = 5
+    nepochs: int = 3
+    """e-means epochs. 2-3 epochs match k-means run to convergence (benchmarks/bench_epochs.py)."""
 
     def resolve_k(self, n: int) -> int:
         if n <= 0:

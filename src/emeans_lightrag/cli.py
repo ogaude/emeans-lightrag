@@ -141,6 +141,7 @@ def _config_from_args(args: argparse.Namespace, **overrides: Any) -> DedupConfig
         backend=args.backend,
         vectors=args.vectors,
         seed=args.seed,
+        nepochs=args.epochs,
     )
     values.update(overrides)
     return DedupConfig(**values)
@@ -226,7 +227,9 @@ async def _recall(args: argparse.Namespace) -> int:
     for size in sizes:
         base = DedupConfig(threshold=args.threshold, cluster_size=size, backend=args.backend, seed=args.seed)
         # One clustering per k, shared by every neighbor setting.
-        clustering = cluster(vectors, base.resolve_k(len(records)), backend=args.backend, seed=args.seed)
+        clustering = cluster(
+            vectors, base.resolve_k(len(records)), backend=args.backend, seed=args.seed, nepochs=args.epochs
+        )
         for nb in neighbors:
             cfg = DedupConfig(
                 threshold=args.threshold,
@@ -251,10 +254,18 @@ async def _recall(args: argparse.Namespace) -> int:
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--working-dir", default=os.environ.get("WORKING_DIR", "./rag_storage"))
     p.add_argument("--workspace", default=os.environ.get("WORKSPACE", ""))
-    p.add_argument("--threshold", type=float, default=0.95, help="cosine similarity to merge (default 0.95, calibrated for bge-m3 names)")
+    p.add_argument(
+        "--threshold",
+        type=float,
+        default=0.95,
+        help="cosine similarity to merge (default 0.95, calibrated for bge-m3 names)",
+    )
     p.add_argument("--cross-type", action="store_true", help="allow merges across entity types")
     p.add_argument("--backend", choices=BACKENDS, default="auto", help="clustering backend (default auto)")
     p.add_argument("--seed", type=int, default=1234)
+    p.add_argument(
+        "--epochs", type=int, default=3, help="e-means epochs (default 3; 2-3 match k-means run to convergence)"
+    )
     p.add_argument("--embedding-dim", type=int, help="embedding dim for a dry run (default: EMBEDDING_DIM or detected)")
     p.add_argument("--embedding-func", help="'package.module:attr' giving a LightRAG EmbeddingFunc (or a factory)")
     p.add_argument(

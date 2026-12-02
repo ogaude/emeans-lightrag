@@ -148,23 +148,34 @@ Results come in two kinds, kept apart on purpose:
 
 #### Blocking speed
 
-Blocking step of `dedup` (`benchmarks/bench_blocking.py`): synthetic 768-d
-unit vectors in topics (same-topic cosine ~0.5), 2 % planted near-duplicates
-with cosine 0.90-0.995, threshold 0.92, `k = n/50`, 2 neighbor clusters.
-Wall-clock seconds on an AMD RX 9060 XT (gfx1200, ROCm 10.1, torch 2.14,
-emeans-rocm 0.2.11, Triton assignment) and its host CPU. "total" = clustering
-+ candidate verification. Recall against exhaustive search on 2 000 sampled
-rows. Raw data: [benchmarks/results/](benchmarks/results/).
+Blocking step of `dedup` (`benchmarks/bench_blocking.py`) with the current
+defaults: `k = n / 10`, 3 e-means epochs, 2 neighbor clusters, threshold 0.95.
+Synthetic 768-d unit vectors in topics (same-topic cosine ~0.5), 2 % planted
+near-duplicates with cosine 0.90-0.995. Wall-clock seconds, warm, on an AMD
+RX 9060 XT (gfx1200, ROCm 10.1, torch 2.14, emeans-rocm 0.2.11, Triton
+assignment) and its host CPU. "total" = clustering + candidate verification.
+Recall against exhaustive search on 2 000 sampled rows
+([blocking_rx9060xt_v2.json](benchmarks/results/blocking_rx9060xt_v2.json)).
 
-| entities | e-means GPU cluster / total | e-means CPU total | sklearn MiniBatchKMeans total | exhaustive CPU | exhaustive GPU |
-|---:|---:|---:|---:|---:|---:|
-| 10 000 | 0.04 / **0.09** | 1.1 | 2.5 | 0.35 | 0.04 |
-| 50 000 | 0.11 / **0.41** | 3.6 | 15.0 | 8.5 | 0.68 |
-| 200 000 | 0.47 / **1.97** | 32.3 | 60.1 (recall 0.947) | ~136 (est.) | 10.8 |
-| 500 000 | 1.59 / **7.03** | 171.3 | – | ~842 (est.) | 68.0 |
+| entities | e-means GPU cluster / total | e-means CPU cluster / total | exhaustive CPU | exhaustive GPU |
+|---:|---:|---:|---:|---:|
+| 10 000 | 0.05 / **0.23** | 1.5 / 1.6 | 0.36 | 0.04 |
+| 50 000 | 0.15 / **0.51** | 5.6 / 7.3 | 8.6 | 0.67 |
+| 200 000 | 0.80 / **3.5** | 67 / 89 | ~136 (est.) | 10.4 |
+| 500 000 | 3.3 / **18.1** | 386 / 517 | ~843 (est.) | 66.0 |
 
-e-means recall was 1.000 at every size, CPU and GPU. Exhaustive CPU above 50 000
-is extrapolated quadratically from the 50 000 run.
+Recall was 1.000 at every size, CPU and GPU. Exhaustive CPU above 50 000 is
+extrapolated quadratically from the 50 000 run. Exhaustive GPU at 10 000 is
+from the first benchmark (this run's 1.19 s included GPU warm-up). For a fair
+comparison with sklearn's MiniBatchKMeans at equal passes over the data, see
+the epochs table below (this script's sklearn baseline runs 60 epochs).
+
+The previous defaults (`k = n / 50`, 5 epochs) were faster at large sizes (GPU
+total 2.0 s at 200 000, 7.0 s at 500 000) because there are 5x fewer
+clusters to visit, but on the real graph they missed 1.3 % of duplicate pairs
+(recall 0.987, below). At 500 000 the verification step, not the clustering,
+is now 80 % of the GPU time (14.8 of 18.1 s): it loops over the 50 000
+clusters in Python. Batching small clusters is the next speed-up to make.
 
 Where the GPU stops mattering, honestly:
 
@@ -172,12 +183,55 @@ Where the GPU stops mattering, honestly:
   matrix product (`--k 1`) is faster than clustering. Most LightRAG graphs built
   from a few hundred documents are in this range, and there the value of the
   tool is the review/merge workflow, not speed.
-- **Up to ~50 000 entities a GPU brute-force search is as fast as blocking**;
-  blocking pays off on the GPU from ~200 000 entities (5x at 200k, 10x at 500k).
-- **For the clustering itself, e-means on the GPU is 25x (10k) to 90x (500k)
-  faster than e-means on the CPU** (0.47 s vs 27 s at 200k); on the CPU,
-  e-means is 2x-4x faster than sklearn's MiniBatchKMeans, at equal or better recall.
+- **Up to ~50 000 entities a GPU brute-force search is about as fast as
+  blocking** (0.67 s vs 0.51 s); blocking pays off on the GPU from ~200 000
+  entities (3x at 200k, 3.6x at 500k).
+- **For the clustering itself, e-means on the GPU is 30x (10k) to 115x (500k)
+  faster than e-means on the CPU** (3.3 s vs 386 s at 500k).
 - The diversity reranker clusters tens of chunks per query: CPU, always.
+
+#### e-means epochs vs k-means iterations
+
+e-means updates centroids with mini-batches and a step-size schedule, so it
+needs few passes over the data. [bench_epochs.py](benchmarks/bench_epochs.py)
+clusters with the dedup defaults (`k = n / 10`, spherical) and reports cluster
+tightness (mean cosine between each vector and its centroid, higher is better)
+and blocking recall with 0 neighbor clusters (only pairs that land in the
+*same* cluster count; the most sensitive measure). Same GPU and host as above;
+clustering time only, warm
+([epochs_rx9060xt.json](benchmarks/results/epochs_rx9060xt.json)).
+
+| data | method | steps | time | tightness | same-cluster recall |
+|---|---|---:|---:|---:|---:|
+| 7 633 real names | e-means GPU | 2 epochs | 0.04 s | **0.777** | 0.928 |
+| | e-means GPU | 3 epochs | 0.04 s | **0.781** | 0.931 |
+| | k-means GPU (Lloyd) | 25 iterations | 0.10 s | 0.774 | 0.939 |
+| | sklearn MiniBatchKMeans | 25 epochs | 0.96 s | 0.770 | 0.931 |
+| 50 000 synthetic | e-means GPU | 3 epochs | 0.09 s | **0.744** | 1.000 |
+| | e-means CPU | 3 epochs | 5.9 s | **0.744** | 1.000 |
+| | k-means CPU (faiss) | 25 iterations | 5.4 s | 0.744 | 1.000 |
+| | sklearn MiniBatchKMeans | 25 epochs | 20.0 s | 0.738 | 1.000 |
+| 500 000 synthetic | e-means GPU | 2 epochs | **1.8 s** | 0.744 | 1.000 |
+| | e-means GPU | 3 epochs | 2.6 s | 0.744 | 1.000 |
+| | k-means GPU (Lloyd) | 5 iterations | 31.5 s | 0.744 | 0.985 |
+| | k-means GPU (Lloyd) | 25 iterations | 136.8 s | 0.744 | 0.985 |
+
+- **2-3 e-means epochs reach the tightness of k-means run to convergence**,
+  and on the real names they exceed it (Lloyd stops improving after about 10
+  iterations at 0.774). One epoch is not enough: same-cluster recall drops to
+  0.68-0.88. Hence the default of **3 epochs** (`--epochs`), down from 5:
+  1.5x faster clustering at the same recall (2 epochs is 2x faster than 5 and
+  gave the same recall here).
+- With the default 2 neighbor clusters, recall was 0.99-1.00 for every method
+  and step count at or above 2: the neighbors absorb clustering differences.
+  What e-means buys is speed, not more duplicates found.
+- Read the GPU k-means times with care: it is a plain torch Lloyd loop (full
+  score matrix, argmax), while e-means uses fused Triton kernels, so part of
+  the 50x gap at 500 000 is implementation, not algorithm. The comparison
+  that does not depend on implementation is the number of passes: k-means
+  reached its plateau after 5 (synthetic) to 10 (real) full passes, e-means
+  after 2-3. faiss's CPU k-means (optimized) and e-means CPU take about the
+  same time at 50 000.
 
 #### Blocking recall on a real graph
 
