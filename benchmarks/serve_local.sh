@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run one of the two local llama.cpp servers the benchmarks use (RX 9060 XT, 16 GB), in the foreground.
-#   benchmarks/serve_local.sh chat    Qwen3.5-9B Q8_0, 4 slots x 12k context, thinking off -> :8181
+#   benchmarks/serve_local.sh chat    Qwen3.5-9B Q8_0, 4 slots x 24k context, thinking off -> :8181
 #   benchmarks/serve_local.sh embed   bge-m3 f16, 1024-d, CLS pooling                     -> :8182
 # Start each in its own terminal (or under a process manager).
 #
@@ -21,7 +21,7 @@ EMBED_GGUF=${EMBED_GGUF:-$HOME/models/orunda/bge-m3-f16.gguf}
 case "${1:-}" in
   chat)
     exec "$CHAT_SERVER" -m "$CHAT_GGUF" --alias qwen3.5-9b --host 127.0.0.1 --port 8181 \
-      -ngl 99 -c 49152 -np 4 -fa on --jinja --reasoning-budget 0 ;;
+      -ngl 99 -c 98304 -np 4 -fa on --jinja --reasoning-budget 0 ;;
   embed)
     exec "$EMBED_SERVER" -m "$EMBED_GGUF" --alias bge-m3 --host 127.0.0.1 --port 8182 \
       -ngl 99 -c 8192 -b 8192 -ub 8192 --embedding --pooling cls ;;

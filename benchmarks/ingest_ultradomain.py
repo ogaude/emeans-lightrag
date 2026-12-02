@@ -49,9 +49,23 @@ async def main() -> None:
         max_parallel_insert=2,
     )
     await rag.initialize_storages()
+    # LightRAG never retries FAILED documents on its own: drop them so they are inserted again.
+    # Chunks extracted before the failure come back from the LLM response cache.
+    for doc_id, _ in docs:
+        status = await rag.doc_status.get_by_id(doc_id)
+        if status and str(status.get("status", "")).lower().endswith("failed"):
+            print(f"re-inserting failed document {doc_id}", flush=True)
+            await rag.adelete_by_doc_id(doc_id)
+    # Only insert documents LightRAG does not know yet: re-inserting a known one makes
+    # LightRAG record a "dup-..." FAILED entry for it (harmless, but noise in doc_status).
+    known = {i for i, _ in docs if await rag.doc_status.get_by_id(i)}
+    todo = [(i, c) for i, c in docs if i not in known]
     t0 = time.perf_counter()
     try:
-        await rag.ainsert([c for _, c in docs], ids=[i for i, _ in docs], file_paths=[f"{i}.txt" for i, _ in docs])
+        if todo:
+            await rag.ainsert([c for _, c in todo], ids=[i for i, _ in todo], file_paths=[f"{i}.txt" for i, _ in todo])
+        # Documents reset to PENDING after an interruption are picked up here.
+        await rag.apipeline_process_enqueue_documents()
         labels = await rag.chunk_entity_relation_graph.get_all_labels()
     finally:
         await rag.finalize_storages()

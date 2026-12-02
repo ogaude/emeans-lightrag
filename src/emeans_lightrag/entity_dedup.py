@@ -60,7 +60,7 @@ GRAPH_FIELD_SEP = "<SEP>"
 class DedupConfig:
     threshold: float = 0.92
     """Minimum cosine similarity for a pair to be merged."""
-    cluster_size: int = 50
+    cluster_size: int = 10
     """Target average cluster size; ``k = ceil(n / cluster_size)`` unless ``k`` is set."""
     k: int | None = None
     """Number of e-means clusters. Overrides ``cluster_size``."""
@@ -72,6 +72,12 @@ class DedupConfig:
     """Groups above this size are flagged ``needs_review`` and not applied."""
     backend: str = "auto"
     """Clustering backend: auto, gpu, cpu, numpy or sklearn (see ``_backend``)."""
+    vectors: str = "names"
+    """``"names"``: embed each entity name with the rag's embedding function (default).
+    ``"stored"``: reuse the entity vectors LightRAG stored, which embed name AND
+    description; entities that share a description (relation endpoints, whose
+    description is copied from the relation) then look near-identical."""
+    embed_batch_size: int = 128
     seed: int = 1234
     nepochs: int = 5
 
@@ -187,12 +193,15 @@ def _chunk_count(node: dict[str, Any] | None, tracked: dict[str, Any] | None) ->
     return len([c for c in str(raw).split(GRAPH_FIELD_SEP) if c])
 
 
-async def collect_entities(rag, batch_size: int = 1000) -> tuple[list[EntityRecord], np.ndarray, list[str]]:
-    """Every entity with a stored vector, its vectors (float32), and the names without one.
+async def collect_entities(
+    rag, batch_size: int = 1000, fetch_vectors: bool = True
+) -> tuple[list[EntityRecord], np.ndarray, list[str]]:
+    """Every entity, its stored vectors (float32), and the names without a stored vector.
 
     Works on any storage combination: it only uses ``iter_labels`` /
     ``get_all_labels``, ``get_nodes_batch``, ``entity_chunks.get_by_ids`` and
-    ``get_vectors_by_ids``.
+    ``get_vectors_by_ids``. With ``fetch_vectors=False`` the vector storage is not
+    read, every entity is returned and the matrix is empty.
     """
     graph = rag.chunk_entity_relation_graph
     labels = sorted(set(await _all_labels(graph, batch_size)))
@@ -211,12 +220,14 @@ async def collect_entities(rag, batch_size: int = 1000) -> tuple[list[EntityReco
             except Exception:
                 tracked_rows = [None] * len(names)
         ids = [entity_vector_id(n) for n in names]
-        vecs = await rag.entities_vdb.get_vectors_by_ids(ids)
+        vecs = await rag.entities_vdb.get_vectors_by_ids(ids) if fetch_vectors else {}
         for name, vid, tracked in zip(names, ids, tracked_rows, strict=True):
-            vec = vecs.get(vid)
-            if vec is None or len(vec) == 0:
-                missing.append(name)
-                continue
+            if fetch_vectors:
+                vec = vecs.get(vid)
+                if vec is None or len(vec) == 0:
+                    missing.append(name)
+                    continue
+                vectors.append(np.asarray(vec, dtype=np.float32))
             node = nodes.get(name) or {}
             records.append(
                 EntityRecord(
@@ -226,9 +237,31 @@ async def collect_entities(rag, batch_size: int = 1000) -> tuple[list[EntityReco
                     description=str(node.get("description") or "")[:200],
                 )
             )
-            vectors.append(np.asarray(vec, dtype=np.float32))
     mat = np.vstack(vectors) if vectors else np.zeros((0, 0), dtype=np.float32)
     return records, mat, missing
+
+
+async def embed_names(
+    embedding_func, names: Sequence[str], batch_size: int = 128, cache_path: str | Path | None = None
+) -> np.ndarray:
+    """Embeddings of the entity names alone, optionally cached in an ``.npz`` file.
+
+    The cache is keyed by the name text, so it stays valid when entities are
+    added or merged; delete it when the embedding model changes.
+    """
+    cache: dict[str, np.ndarray] = {}
+    if cache_path and Path(cache_path).exists():
+        with np.load(cache_path, allow_pickle=False) as data:
+            cache = dict(zip(data["names"].tolist(), data["vectors"], strict=True))
+    todo = [n for n in dict.fromkeys(names) if n not in cache]
+    for start in range(0, len(todo), batch_size):
+        batch = todo[start : start + batch_size]
+        out = np.asarray(await embedding_func(batch), dtype=np.float32).reshape(len(batch), -1)
+        cache.update(zip(batch, out, strict=True))
+    if cache_path and todo:
+        keys = list(cache)
+        np.savez(cache_path, names=np.asarray(keys), vectors=np.vstack([cache[k] for k in keys]))
+    return np.vstack([cache[n] for n in names]) if names else np.zeros((0, 0), dtype=np.float32)
 
 
 # --------------------------------------------------------------------------- #
@@ -476,13 +509,24 @@ def build_groups(
 # --------------------------------------------------------------------------- #
 
 
-async def plan_dedup(rag, config: DedupConfig | None = None) -> DedupPlan:
-    """Read-only: collect, block, verify and group. Never writes to ``rag``."""
+async def plan_dedup(rag, config: DedupConfig | None = None, name_cache: str | Path | None = None) -> DedupPlan:
+    """Read-only: collect, block, verify and group. Never writes to ``rag``.
+
+    With ``config.vectors == "names"`` (default) every entity name is embedded
+    once with ``rag.embedding_func`` (cached in ``name_cache`` when given).
+    """
     config = config or DedupConfig()
+    if config.vectors not in ("names", "stored"):
+        raise ValueError(f"vectors must be 'names' or 'stored', got {config.vectors!r}")
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
-    records, vectors, missing = await collect_entities(rag)
+    by_name = config.vectors == "names"
+    records, vectors, missing = await collect_entities(rag, fetch_vectors=not by_name)
     timings["collect"] = time.perf_counter() - t0
+    if by_name:
+        t1 = time.perf_counter()
+        vectors = await embed_names(rag.embedding_func, [r.name for r in records], config.embed_batch_size, name_cache)
+        timings["embed_names"] = time.perf_counter() - t1
     plan = plan_from_vectors(records, vectors, config)
     plan.timings = {**timings, **plan.timings}
     plan.n_without_vector = len(missing)

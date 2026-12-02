@@ -5,11 +5,13 @@ from __future__ import annotations
 import asyncio
 import json
 
+import numpy as np
 import pytest
 from _fixture import CROSS_TYPE, DUPLICATES, make_rag
 
 from emeans_lightrag import DedupConfig, DedupPlan, apply_plan, collect_entities, plan_dedup
 from emeans_lightrag.cli import main
+from emeans_lightrag.entity_dedup import embed_names
 
 THRESHOLD = 0.58  # the fixture's weakest true pair is ~0.60 (hashed trigrams of the name)
 EXPECTED = {canonical: sorted(variants) for canonical, variants, _ in DUPLICATES}
@@ -65,7 +67,12 @@ async def test_cross_type_merges_jaguars(working_dir):
     assert any({"Jaguar", "Jaguar Cars"} <= {g.target, *g.sources} for g in plan.groups)
 
 
-def test_cli_dry_run_changes_nothing(working_dir, tmp_path, capsys):
+@pytest.mark.parametrize(
+    "mode_args",
+    [["--vectors", "stored"], ["--embedding-func", "_fixture:make_embedding_func"]],
+    ids=["stored-vectors-no-embedding", "name-vectors"],
+)
+def test_cli_dry_run_changes_nothing(working_dir, tmp_path, capsys, mode_args):
     before = (working_dir / "graph_chunk_entity_relation.graphml").read_bytes()
     out, csv = tmp_path / "plan.json", tmp_path / "plan.csv"
     code = main(
@@ -83,6 +90,7 @@ def test_cli_dry_run_changes_nothing(working_dir, tmp_path, capsys):
             str(out),
             "--csv",
             str(csv),
+            *mode_args,
         ]
     )
     assert code == 0
@@ -90,6 +98,23 @@ def test_cli_dry_run_changes_nothing(working_dir, tmp_path, capsys):
     assert (working_dir / "graph_chunk_entity_relation.graphml").read_bytes() == before
     data = json.loads(out.read_text())
     assert data["n_merges"] == sum(len(v) for v in EXPECTED.values())
+    assert data["config"]["vectors"] == ("stored" if "stored" in mode_args else "names")
+
+
+async def test_name_embeddings_are_cached(tmp_path):
+    from _fixture import embed_texts
+
+    calls = []
+
+    async def embed(texts):
+        calls.append(len(texts))
+        return embed_texts(texts)
+
+    cache = tmp_path / "names.npz"
+    first = await embed_names(embed, ["OpenAI", "Open AI"], batch_size=1, cache_path=cache)
+    second = await embed_names(embed, ["Open AI", "OpenAI", "Paris"], cache_path=cache)
+    assert calls == [1, 1, 1]  # two names in batches of one, then only the new name
+    assert np.allclose(second[1], first[0]) and np.allclose(second[0], first[1])
 
 
 def test_apply_merges_and_resumes(working_dir, tmp_path):
@@ -106,6 +131,8 @@ def test_apply_merges_and_resumes(working_dir, tmp_path):
                 "numpy",
                 "--out",
                 str(plan_path),
+                "--embedding-func",
+                "_fixture:make_embedding_func",
             ]
         )
         == 0

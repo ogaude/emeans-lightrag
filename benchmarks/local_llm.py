@@ -21,10 +21,16 @@ LLM_MODEL = os.getenv("BENCH_LLM_MODEL", "qwen3.5-9b")
 EMBED_URL = os.getenv("BENCH_EMBED_URL", "http://127.0.0.1:8182/v1")
 EMBED_MODEL = os.getenv("BENCH_EMBED_MODEL", "bge-m3")
 EMBED_DIM = int(os.getenv("BENCH_EMBED_DIM", "1024"))
+# Cap per call: Qwen3.5-9B sometimes degenerates into repeated records on LaTeX-heavy
+# chunks (one call reached 12 445 tokens). p90 of extraction outputs is ~5k tokens,
+# so the cap truncates the tail of ~10 % of extraction outputs; truncated last
+# records are dropped by LightRAG's parser.
+MAX_TOKENS = int(os.getenv("BENCH_LLM_MAX_TOKENS", "4096"))
 
 
 async def llm_model_func(prompt, system_prompt=None, history_messages=None, keyword_extraction=False, **kwargs) -> str:
     kwargs.pop("hashing_kv", None)
+    kwargs.setdefault("max_tokens", MAX_TOKENS)
     return await openai_complete_if_cache(
         LLM_MODEL,
         prompt,

@@ -24,7 +24,15 @@ from typing import Any
 import numpy as np
 
 from ._backend import BACKENDS, cluster, resolve_backend
-from .entity_dedup import DedupConfig, DedupPlan, apply_plan, blocking_recall, collect_entities, plan_dedup
+from .entity_dedup import (
+    DedupConfig,
+    DedupPlan,
+    apply_plan,
+    blocking_recall,
+    collect_entities,
+    embed_names,
+    plan_dedup,
+)
 
 
 def _load_dotenv() -> None:
@@ -68,9 +76,11 @@ def _env_embedding_func():
         from lightrag.api.lightrag_server import create_embedding_function_from_args
     except ImportError as exc:
         raise SystemExit(
-            "--apply needs the real embedding function, because a merge re-embeds the merged entity. "
+            "This run needs the real embedding function: --apply re-embeds each merged entity, and "
+            "--vectors names (the default) embeds every entity name. "
             "Either install the server extra (pip install 'lightrag-hku[api]>=1.5') and configure "
             "EMBEDDING_* in .env, or pass --embedding-func package.module:factory. "
+            "For a dry run without embedding calls use --vectors stored. "
             f"({type(exc).__name__}: {exc})"
         ) from exc
     return create_embedding_function_from_args(global_args)
@@ -124,6 +134,7 @@ def _config_from_args(args: argparse.Namespace, **overrides: Any) -> DedupConfig
         cross_type=args.cross_type,
         max_group_size=getattr(args, "max_group_size", 10),
         backend=args.backend,
+        vectors=args.vectors,
         seed=args.seed,
     )
     values.update(overrides)
@@ -156,13 +167,14 @@ async def _dedup(args: argparse.Namespace) -> int:
             "and pass it with --from-report to apply exactly what you reviewed.",
             file=sys.stderr,
         )
-    rag = _build_rag(args, need_embedding=args.apply)
+    needs_names = args.vectors == "names" and not args.from_report
+    rag = _build_rag(args, need_embedding=args.apply or needs_names)
     await rag.initialize_storages()
     try:
         if args.from_report:
             plan = DedupPlan.read_json(args.from_report)
         else:
-            plan = await plan_dedup(rag, _config_from_args(args))
+            plan = await plan_dedup(rag, _config_from_args(args), name_cache=args.name_cache)
         _print_plan(plan, args.show)
         if args.out:
             plan.write_json(args.out)
@@ -183,10 +195,12 @@ async def _dedup(args: argparse.Namespace) -> int:
 
 
 async def _recall(args: argparse.Namespace) -> int:
-    rag = _build_rag(args, need_embedding=False)
+    rag = _build_rag(args, need_embedding=args.vectors == "names")
     await rag.initialize_storages()
     try:
-        records, vectors, missing = await collect_entities(rag)
+        records, vectors, missing = await collect_entities(rag, fetch_vectors=args.vectors == "stored")
+        if args.vectors == "names":
+            vectors = await embed_names(rag.embedding_func, [r.name for r in records], cache_path=args.name_cache)
     finally:
         await rag.finalize_storages()
     types = [r.entity_type for r in records]
@@ -235,6 +249,14 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--seed", type=int, default=1234)
     p.add_argument("--embedding-dim", type=int, help="embedding dim for a dry run (default: EMBEDDING_DIM or detected)")
     p.add_argument("--embedding-func", help="'package.module:attr' giving a LightRAG EmbeddingFunc (or a factory)")
+    p.add_argument(
+        "--vectors",
+        choices=("names", "stored"),
+        default="names",
+        help="compare embeddings of the entity names (default; embeds each name once) or the stored "
+        "name+description vectors (no embedding calls, but entities sharing a description look alike)",
+    )
+    p.add_argument("--name-cache", help=".npz file caching name embeddings between runs")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -243,7 +265,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     d = sub.add_parser("dedup", help="find (and optionally merge) near-duplicate entities")
     _common(d)
-    d.add_argument("--cluster-size", type=int, default=50, help="average entities per cluster: k = n / size")
+    d.add_argument("--cluster-size", type=int, default=10, help="average entities per cluster: k = n / size")
     d.add_argument("--k", type=int, help="number of clusters (overrides --cluster-size)")
     d.add_argument("--neighbor-clusters", type=int, default=2, help="also search the N nearest other clusters")
     d.add_argument("--max-group-size", type=int, default=10, help="larger groups are flagged and not applied")
