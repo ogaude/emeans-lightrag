@@ -70,7 +70,12 @@ How it works:
    `entity_type` (unless `--cross-type`).
 4. Union-find into groups. The name kept is the one with the most chunk
    references, then the shortest. Groups larger than `--max-group-size` (10)
-   are flagged `needs_review` and not applied.
+   are flagged `needs_review` and not applied. The plan lists every pair of the
+   groups it applies; a `needs_review` group lists each member's most similar
+   pair (`pairs_complete: false`), with min/max similarity over all its pairs.
+   Memory stays linear in the number of entities: a pile of 16 000
+   near-identical names (6.1 M pairs) plans in 625 MB, against 2.2 GB when every
+   pair was kept.
 5. `--apply` calls `rag.amerge_entities(sources, target)` group by group (inside
    LightRAG's admin write gate) and logs one JSON line per group; a rerun skips
    what is done.

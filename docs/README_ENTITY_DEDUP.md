@@ -29,7 +29,10 @@ the reviewed groups through `amerge_entities`.
 - Groups come from union-find over the accepted pairs. The kept name (the
   merge target) is the member with the most chunk references, then the
   shortest name. Groups larger than `--max-group-size` (default 10) are
-  flagged `needs_review` and are not applied unless asked for.
+  flagged `needs_review` and are not applied unless asked for. Their plan entry
+  lists each member's most similar pair (`pairs_complete: false`) rather than
+  every pair, so a pile of near-identical names stays small in memory and in
+  the plan file.
 - `apply` calls `amerge_entities(sources, target)` once per group, with the
   stored source names, exactly as a manual merge from the WebUI or REST API
   would.
