@@ -206,6 +206,20 @@ nearest cluster for every row and the same 3 nearest for 99.95 % of rows
 it only decides which pairs are checked, so recall is the measure, and it
 stayed 1.000.
 
+Verification stays float32 even when the process running the tool lets torch
+use TF32 or bf16 for float32 products (`torch.set_float32_matmul_precision`,
+`allow_tf32`, `fp32_precision`): those keep 10 (TF32) or 7 (bf16) mantissa
+bits of each input instead of 23, enough to move a pair across 0.95. The tool detects that setting, warns once, and
+recomputes on the CPU every similarity the GPU puts at threshold - 0.02 or
+above; it does not change the setting. At 500 000 the verification step took
+0.29 s at the default precision and 0.33 s with `high` requested, with the
+same 6 026 pairs ([v6 logs](benchmarks/results/profile_500k_v6_highest.log),
+[high](benchmarks/results/profile_500k_v6_high.log)). The RX 9060 XT ignores
+the TF32 request, so this measures the extra check only. If the GPU
+verification fails (out of memory, driver error), it warns and is redone on
+the CPU. The vectors are copied to the GPU whole when they take at most a
+quarter of the free GPU memory (or at most 64 MB), otherwise block by block.
+
 The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in
 [the first run](benchmarks/results/blocking_rx9060xt.json), which used threshold
 0.92 and did not record its epoch count, so it is not a like-for-like
@@ -453,7 +467,9 @@ pytest            # offline; builds a real LightRAG working dir with a hashed-tr
 ruff check src tests
 ```
 
-GPU tests (`tests/test_gpu.py`, marker `gpu`) skip unless torch sees a GPU.
+GPU tests (marker `gpu`) skip unless torch sees a GPU.
+`tests/test_gpu_precision.py` needs torch but no GPU: it emulates TF32 and
+bf16 by rounding the inputs' mantissas, and skips without torch.
 
 ## License
 
