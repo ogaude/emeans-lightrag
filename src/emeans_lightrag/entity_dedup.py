@@ -475,11 +475,19 @@ class _GpuSims:
         return self.torch.bmm(a, b.transpose(1, 2))
 
     def sims(self, vi: np.ndarray, hi: np.ndarray):
-        """``sims[b, r, c] = x[vi[b, r]] . x[hi[b, c]]`` on the device; indices non-negative."""
-        sims = self._bmm(self.rows(vi), self.rows(hi))
+        """``sims[b, r, c] = x[vi[b, r]] . x[hi[b, c]]`` on the device.
+
+        Padding (index -1) reads row 0; those cells and the self-pairs are left
+        unverified, callers mask them out.
+        """
+        vc, hc = np.maximum(vi, 0), np.maximum(hi, 0)
+        sims = self._bmm(self.rows(vc), self.rows(hc))
         if self.verify:
             torch = self.torch
-            near = torch.nonzero(sims >= self.threshold - self.margin, as_tuple=True)
+            vt, ht = torch.from_numpy(vi).to(self.device), torch.from_numpy(hi).to(self.device)
+            real = (vt >= 0)[:, :, None] & (ht >= 0)[:, None, :] & (vt[:, :, None] != ht[:, None, :])
+            near = torch.nonzero((sims >= self.threshold - self.margin) & real, as_tuple=True)
+            vi, hi = vc, hc
             b, r, c = (t.cpu().numpy() for t in near)
             exact = np.empty(b.size, dtype=np.float32)
             for s in range(0, b.size, self._recompute_rows):
@@ -522,7 +530,7 @@ def _verify_blocks(
         if gs is not None:
             torch = gs.torch
             vt, ht = torch.from_numpy(vi).to(gs.device), torch.from_numpy(hi).to(gs.device)
-            sims = gs.sims(np.maximum(vi, 0), np.maximum(hi, 0))
+            sims = gs.sims(vi, hi)
             hit = (sims >= threshold) & (vt >= 0).unsqueeze(2) & (ht >= 0).unsqueeze(1)
             b_idx, r, col = (t.cpu().numpy() for t in torch.nonzero(hit, as_tuple=True))
             vals = sims[hit].float().cpu().numpy()
@@ -705,7 +713,7 @@ def _scan_blocks(
             foreign = labels[vc][:, :, None] != lab_h[:, None, :]
             if gs is not None:
                 dev = gs.device
-                sims = gs.sims(vc, hc)
+                sims = gs.sims(vi, hi)
                 hit = (sims >= threshold) & torch.from_numpy(ok).to(dev)
                 lo = torch.where(hit, sims, torch.full_like(sims, np.inf))
                 hi_s = torch.where(hit, sims, torch.full_like(sims, -np.inf))

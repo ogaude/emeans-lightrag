@@ -192,3 +192,22 @@ def test_real_gpu_per_tile_upload(monkeypatch):
     a = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=whole)
     b = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=tiled)
     assert scan_state(a) == scan_state(b)
+
+
+def test_verify_skips_padding_and_self_pairs(monkeypatch):
+    """Only real pairs near the threshold are recomputed: padding reads row 0 and would score 1.0."""
+    x, labels, home, visitors, visits = data()
+    counted = []
+    real_einsum = np.einsum
+
+    def counting(spec, *ops, **kw):
+        counted.append(ops[0].shape[0])
+        return real_einsum(spec, *ops, **kw)
+
+    monkeypatch.setattr(ed.np, "einsum", counting)
+    gs = Emulated(x, THRESHOLD, "bf16-nearest", verify=True)
+    _verify_blocks(x, home, visitors, THRESHOLD, None, device=gs)
+    _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=gs)
+    # 1,200 planted pairs in [0.93, 0.97]; random pairs sit near 0. Each pair is met at most twice
+    # per call (once in each row's home cluster), so two calls recompute at most 4 cells per pair.
+    assert 0 < sum(counted) <= 4 * 1200
