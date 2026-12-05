@@ -31,8 +31,15 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=500_000)
     ap.add_argument("--dim", type=int, default=768)
     ap.add_argument("--threshold", type=float, default=0.95)
+    ap.add_argument(
+        "--precision",
+        default="highest",
+        choices=["highest", "high", "medium"],
+        help="torch.set_float32_matmul_precision for the run; below highest the pair check verifies on the CPU",
+    )
     ap.add_argument("--out")
     args = ap.parse_args()
+    torch.set_float32_matmul_precision(args.precision)
     x = make_data(args.n, args.dim)
     k = args.n // 10
     stages = {}
@@ -51,7 +58,11 @@ def main() -> None:
         print(f"{name:18s} {s:7.2f} s  {100 * s / total:5.1f} %")
     print(f"{'total':18s} {total:7.2f} s   pairs {len(pairs)}  comparisons {cmp:,}")
     if args.out:
-        Path(args.out).write_text(json.dumps({"n": args.n, "k": k, "stages": stages, "pairs": len(pairs)}, indent=1))
+        Path(args.out).write_text(
+            json.dumps(
+                {"n": args.n, "k": k, "precision": args.precision, "stages": stages, "pairs": len(pairs)}, indent=1
+            )
+        )
 
 
 if __name__ == "__main__":
