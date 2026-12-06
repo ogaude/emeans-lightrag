@@ -16,6 +16,9 @@ cites the current ones.
 | `profile_500k_v3.{json,log}`, `profile_500k_v4.{json,log}` | per-stage GPU time at 500k, before / after v4 | `profile_blocking.py` |
 | `profile_500k_v5_{highest,high}.{json,log}` | same, at commit 3a3b61b, float32 precision `highest` / `high` (TF32 requested); `high` verifies near-threshold similarities on the CPU, padding cells included (fixed next) | `profile_blocking.py --precision` |
 | `profile_500k_v6_{highest,high}.{json,log}` | same, at commit b9a59ac, after the padding fix | `profile_blocking.py --precision` |
+| `profile_500k_v7_core.{json,log}` | same, on emeans-core 0.2.0 (neighbor-cluster choice and pair similarities) | `profile_blocking.py` |
+| `core_fit_500k_gpu.{json,log}`, `core_fit_50k_cpu.{json,log}` | `emeans_core.fit` against a direct e-means call | `compare_core_fit.py` |
+| `core_recall_real_names.log` | blocking recall on the real names (bge-m3, all rows, types ignored), before (`old/`) and after the move to emeans-core | inline script, not kept (output only) |
 | `probe_variants_500k.log` | neighbor-cluster choice: float32/float16/bfloat16, topk vs argmax, agreement with float32 | inline script, not kept (output only) |
 | `epochs_rx9060xt.{json,log}` | e-means epochs vs k-means iterations, real names + synthetic 50k-500k | `bench_epochs.py` |
 | `epochs_real_names_check.json` | first epochs run, real names only (sanity check) | `bench_epochs.py` |

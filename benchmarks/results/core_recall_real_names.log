@@ -1,0 +1,10 @@
+old/src/emeans_lightrag/__init__.py (7633, 1024)
+cpu 0.9 true pairs 602 recall, seeds 1234/1/2: [0.9934, 1.0, 1.0] cluster s 0.91
+cpu 0.95 true pairs 194 recall, seeds 1234/1/2: [1.0, 1.0, 1.0] cluster s 0.91
+gpu 0.9 true pairs 602 recall, seeds 1234/1/2: [0.9934, 0.9967, 0.9917] cluster s 0.05
+gpu 0.95 true pairs 194 recall, seeds 1234/1/2: [0.9948, 1.0, 1.0] cluster s 0.03
+src/emeans_lightrag/__init__.py (7633, 1024)
+cpu 0.9 true pairs 602 recall, seeds 1234/1/2: [0.9967, 0.9967, 0.995] cluster s 0.59
+cpu 0.95 true pairs 194 recall, seeds 1234/1/2: [1.0, 1.0, 0.9948] cluster s 0.54
+gpu 0.9 true pairs 602 recall, seeds 1234/1/2: [0.9934, 0.9967, 0.9917] cluster s 0.04
+gpu 0.95 true pairs 194 recall, seeds 1234/1/2: [0.9948, 1.0, 1.0] cluster s 0.04

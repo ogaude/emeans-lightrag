@@ -19,9 +19,11 @@ laid out to become a `lightrag/tools/` contribution later.
 ## Install
 
 ```bash
-pip install emeans-lightrag                 # numpy fallback only
-pip install "emeans-lightrag[emeans]"       # + e-means on CPU (faiss-cpu >= 1.16)
+pip install emeans-lightrag                 # e-means on the CPU
 ```
+
+Clustering and similarity products come from
+[emeans-core](https://pypi.org/project/emeans-core/), which installs faiss-cpu.
 
 GPU (AMD ROCm or NVIDIA): install a GPU build of PyTorch **first**, then the
 `gpu` extra (`emeans-rocm`). torch is deliberately not a dependency: pip would
@@ -37,9 +39,8 @@ Requires Python >= 3.11 and `lightrag-hku >= 1.4.9` (tested with 1.4.16 and 1.5.
 
 | Backend | When `auto` picks it | Library |
 |---|---|---|
-| `gpu` | torch sees a GPU and e-means is installed | `emeans_rocm.Emeans` or `faiss.contrib.e_means.Emeans` |
-| `cpu` | e-means installed, no GPU | `NumpyEmeans` (exact Faiss assignment) |
-| `numpy` | no e-means | spherical Lloyd iterations in numpy |
+| `gpu` | torch sees a GPU | `emeans_rocm.Emeans` or `faiss.contrib.e_means.Emeans` |
+| `cpu` | no GPU | `emeans_core.fit` (faiss e-means) |
 | `sklearn` | never (benchmark baseline) | `MiniBatchKMeans` |
 
 ## Entity deduplication
@@ -219,6 +220,15 @@ the TF32 request, so this measures the extra check only. If the GPU
 verification fails (out of memory, driver error), it warns and is redone on
 the CPU. The vectors are copied to the GPU whole when they take at most a
 quarter of the free GPU memory (or at most 64 MB), otherwise block by block.
+
+These tables predate the move to emeans-core. With it, the same profile at
+500 000 takes 6.1 s with the same 6 026 pairs
+([v7](benchmarks/results/profile_500k_v7_core.log)). GPU clustering still calls
+e-means directly: `emeans_core.fit` took 26.0 s there in float32 and 8.8 s in
+bf16, 6.1 s of each for a separate float32 labelling pass, against 3.3 s
+([core_fit_500k_gpu.log](benchmarks/results/core_fit_500k_gpu.log)). On the CPU
+`emeans_core.fit` is used: 7.6 s against 7.0 s for a direct call at 50 000
+([core_fit_50k_cpu.log](benchmarks/results/core_fit_50k_cpu.log)).
 
 The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in
 [the first run](benchmarks/results/blocking_rx9060xt.json), which used threshold

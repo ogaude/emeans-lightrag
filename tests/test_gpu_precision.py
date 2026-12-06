@@ -1,13 +1,15 @@
-"""The torch similarity path stays float32-exact when the host enables TF32 / bf16.
+"""The pair check stays float32-exact on a GPU whose host enables TF32 / bf16, and survives a GPU failure.
 
-Reduced precision is emulated by rounding the inputs' mantissas before the
-product, with torch on the CPU, so these tests need torch but no GPU.
+The similarities come from ``emeans_core.BlockSimilarities``, which has its own
+tests; these cover how the entity search uses it. The RX 9060 XT ignores TF32
+requests, so the error itself is emulated by rounding the product's inputs.
 """
 
 from __future__ import annotations
 
-import warnings
+import logging
 
+import emeans_core
 import numpy as np
 import pytest
 
@@ -18,14 +20,13 @@ from emeans_lightrag._backend import ClusterResult, cluster, nearest_centroids  
 from emeans_lightrag.entity_dedup import (  # noqa: E402
     DedupConfig,
     _cluster_lists,
-    _GpuSims,
-    _reduced_fp32_matmul,
     _scan_blocks,
     _verify_blocks,
     blocked_pairs,
 )
 
 THRESHOLD = 0.95
+needs_gpu = pytest.mark.skipif(not ed.gpu_available(), reason="needs a GPU")
 
 # (add, mask) on the float32 bit pattern: keep 10 (TF32) or 7 (bf16) mantissa bits.
 ROUNDINGS = {
@@ -38,15 +39,6 @@ ROUNDINGS = {
 def rounded(t, add, mask):
     bits = t.contiguous().view(torch.int32)
     return ((bits + add) & ~mask).view(torch.float32)
-
-
-class Emulated(_GpuSims):
-    def __init__(self, x, threshold, rounding, verify):
-        super().__init__(x, threshold, device="cpu", verify=verify)
-        self.add, self.mask = ROUNDINGS[rounding]
-
-    def _bmm(self, a, b):
-        return torch.bmm(rounded(a, self.add, self.mask), rounded(b, self.add, self.mask).transpose(1, 2))
 
 
 def data(n=3000, d=256, n_pairs=1200, seed=0):
@@ -66,7 +58,7 @@ def data(n=3000, d=256, n_pairs=1200, seed=0):
         x[2 * p + 1] = c * a + np.sqrt(1 - c * c) * r / np.linalg.norm(r)
     x = x.astype(np.float32)
     k = 30
-    res = cluster(x, k, backend="numpy", seed=0)
+    res = cluster(x, k, backend="cpu", seed=0)
     probes = nearest_centroids(x, res.centroids, 3, device="cpu")
     home, visitors = _cluster_lists(res.labels, probes, k)
     visits = np.concatenate([res.labels.reshape(-1, 1), probes], axis=1).astype(np.int64)
@@ -77,137 +69,68 @@ def scan_state(s):
     return s.n_pairs, s.comparisons, s.roots.tolist(), s.best.tolist()
 
 
-@pytest.mark.parametrize("rounding", list(ROUNDINGS))
-def test_verify_mode_matches_float32(rounding):
-    x, labels, home, visitors, visits = data()
-    want_pairs, want_cmp = _verify_blocks(x, home, visitors, THRESHOLD, None)
-    want_scan = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits)
-    assert len(want_pairs) > 100
-
-    gs = Emulated(x, THRESHOLD, rounding, verify=True)
-    got_pairs, got_cmp = _verify_blocks(x, home, visitors, THRESHOLD, None, device=gs)
-    assert [(i, j) for i, j, _ in got_pairs] == [(i, j) for i, j, _ in want_pairs]
-    assert np.allclose([s for *_, s in got_pairs], [s for *_, s in want_pairs], atol=1e-6)
-    assert got_cmp == want_cmp
-
-    got_scan = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=gs)
-    assert scan_state(got_scan) == scan_state(want_scan)
-    assert np.allclose(got_scan.row_max, want_scan.row_max, atol=1e-6)
-    assert np.allclose(got_scan.row_min, want_scan.row_min, atol=1e-6)
-
-
-@pytest.mark.parametrize("rounding", list(ROUNDINGS))
-def test_without_verify_the_emulation_loses_pairs(rounding):
-    """The check above is not vacuous: without the recomputation the emulated product differs."""
-    x, labels, home, visitors, visits = data()
-    want, _ = _verify_blocks(x, home, visitors, THRESHOLD, None)
-    got, _ = _verify_blocks(x, home, visitors, THRESHOLD, None, device=Emulated(x, THRESHOLD, rounding, False))
-    assert {(i, j) for i, j, _ in got} != {(i, j) for i, j, _ in want}
-
-
-def test_per_tile_upload_gives_the_same_result(monkeypatch):
-    x, labels, home, visitors, visits = data()
-    whole = _GpuSims(x, THRESHOLD, device="cpu", verify=False)
-    monkeypatch.setattr(_GpuSims, "whole_bytes", 0)
-    tiled = _GpuSims(x, THRESHOLD, device="cpu", verify=False)
-    assert whole.whole is not None and tiled.whole is None
-    a = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=whole)
-    b = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=tiled)
-    assert scan_state(a) == scan_state(b)
-    assert np.array_equal(a.row_max, b.row_max) and np.array_equal(a.row_min, b.row_min)
-
-
 @pytest.fixture
 def restore_precision():
+    emeans_core.reset_backend_cache()  # forget which one-time warnings were logged
     yield
     torch.set_float32_matmul_precision("highest")  # resets the legacy flags, then the new ones
     torch.backends.cuda.matmul.fp32_precision = "none"
     torch.backends.fp32_precision = "none"
 
 
-@pytest.mark.parametrize("setting", ["legacy-high", "legacy-medium", "allow_tf32", "new-tf32", "new-global-tf32"])
-def test_reduced_precision_is_detected(setting, restore_precision):
-    assert not _reduced_fp32_matmul(torch)
-    if setting == "legacy-high":
-        torch.set_float32_matmul_precision("high")
-    elif setting == "legacy-medium":
-        torch.set_float32_matmul_precision("medium")
-    elif setting == "allow_tf32":
-        torch.backends.cuda.matmul.allow_tf32 = True
-    elif setting == "new-tf32":
-        torch.backends.cuda.matmul.fp32_precision = "tf32"
-    else:
-        torch.backends.fp32_precision = "tf32"
-    assert _reduced_fp32_matmul(torch)
+def round_products(monkeypatch, rounding):
+    add, mask = ROUNDINGS[rounding]
+    bmm = torch.bmm
+    monkeypatch.setattr(torch, "bmm", lambda a, b: bmm(rounded(a, add, mask), rounded(b, add, mask)))
 
 
-def test_gpu_failure_falls_back_to_cpu(monkeypatch):
+@pytest.mark.gpu
+@needs_gpu
+@pytest.mark.parametrize("rounding", list(ROUNDINGS))
+def test_reduced_precision_gives_the_float32_pairs(rounding, monkeypatch, restore_precision, caplog):
+    x, labels, home, visitors, visits = data()
+    want_pairs, want_cmp = _verify_blocks(x, home, visitors, THRESHOLD, None)
+    want = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits)
+    assert len(want_pairs) > 100
+    round_products(monkeypatch, rounding)
+
+    # Not vacuous: at the default setting nothing is recomputed and the rounded products differ.
+    raw, _ = _verify_blocks(x, home, visitors, THRESHOLD, None, device="gpu")
+    assert {p[:2] for p in raw} != {p[:2] for p in want_pairs}
+
+    torch.set_float32_matmul_precision("high")
+    with caplog.at_level(logging.WARNING, logger="emeans_core"):
+        got_pairs, got_cmp = _verify_blocks(x, home, visitors, THRESHOLD, None, device="gpu")
+        got = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device="gpu")
+    assert sum("reduced precision" in r.getMessage() for r in caplog.records) == 1
+    assert [p[:2] for p in got_pairs] == [p[:2] for p in want_pairs] and got_cmp == want_cmp
+    assert np.allclose([s for *_, s in got_pairs], [s for *_, s in want_pairs], atol=1e-6)
+    assert (got.n_pairs, got.comparisons) == (want.n_pairs, want.comparisons)
+    assert np.array_equal(got.roots, want.roots) and np.array_equal(got.best, want.best)
+    assert np.allclose(got.row_max, want.row_max, atol=1e-6)
+    assert np.allclose(got.row_min, want.row_min, atol=1e-6)
+
+
+def test_gpu_failure_falls_back_to_cpu(monkeypatch, caplog):
     """A GPU error during the pair check warns once and gives the CPU result."""
-    x, labels, *_ = data()
+    x, *_ = data()
     cfg = DedupConfig(threshold=THRESHOLD, k=30)
-    res = cluster(x, 30, backend="numpy", seed=0)
-    want = blocked_pairs(x, None, cfg, clustering=res)
+    res = cluster(x, 30, backend="cpu", seed=0)
+    real = emeans_core.BlockSimilarities
 
-    def boom(*args, **kwargs):
-        raise RuntimeError("HIP out of memory")
+    def boom(x, threshold, *, device="cpu", **kwargs):
+        if device != "cpu":
+            raise RuntimeError("HIP out of memory")
+        return real(x, threshold, device=device, **kwargs)
 
-    monkeypatch.setattr(ed, "_WARNED", set())
+    emeans_core.reset_backend_cache()
     monkeypatch.setattr(ed, "gpu_available", lambda: True)
     monkeypatch.setattr(ed, "nearest_centroids", lambda x, c, m, device="auto": nearest_centroids(x, c, m, "cpu"))
-    monkeypatch.setattr(_GpuSims, "__init__", boom)
+    monkeypatch.setattr(emeans_core, "BlockSimilarities", boom)
     fake_gpu = ClusterResult(res.labels, res.centroids, "gpu")
-    for all_pairs in (True, False):
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
+    with caplog.at_level(logging.WARNING, logger="emeans_core"):
+        for all_pairs in (True, False):
             got = blocked_pairs(x, None, cfg, clustering=fake_gpu, all_pairs=all_pairs)
-        assert got.pairs == blocked_pairs(x, None, cfg, clustering=res, all_pairs=all_pairs).pairs
-        assert len([w for w in caught if "redone on the CPU" in str(w.message)]) == (1 if all_pairs else 0)
-    assert want.pairs == blocked_pairs(x, None, cfg, clustering=fake_gpu).pairs
-
-
-@pytest.mark.gpu
-@pytest.mark.skipif(not ed.gpu_available(), reason="needs a GPU")
-def test_real_gpu_under_reduced_precision(monkeypatch, restore_precision):
-    """On the device: the host asks for TF32, the plan warns and still equals the CPU one."""
-    x, labels, home, visitors, visits = data()
-    want = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits)
-    monkeypatch.setattr(ed, "_WARNED", set())
-    torch.set_float32_matmul_precision("high")
-    with pytest.warns(RuntimeWarning, match="reduced precision"):
-        gs = _GpuSims(x, THRESHOLD)
-    assert gs.verify
-    got = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=gs)
-    assert scan_state(got) == scan_state(want)
-    assert np.allclose(got.row_max, want.row_max, atol=1e-6)
-
-
-@pytest.mark.gpu
-@pytest.mark.skipif(not ed.gpu_available(), reason="needs a GPU")
-def test_real_gpu_per_tile_upload(monkeypatch):
-    x, labels, home, visitors, visits = data()
-    whole = _GpuSims(x, THRESHOLD)
-    monkeypatch.setattr(_GpuSims, "whole_bytes", 0)
-    tiled = _GpuSims(x, THRESHOLD)
-    assert whole.whole is not None and tiled.whole is None
-    a = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=whole)
-    b = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=tiled)
-    assert scan_state(a) == scan_state(b)
-
-
-def test_verify_skips_padding_and_self_pairs(monkeypatch):
-    """Only real pairs near the threshold are recomputed: padding reads row 0 and would score 1.0."""
-    x, labels, home, visitors, visits = data()
-    counted = []
-    real_einsum = np.einsum
-
-    def counting(spec, *ops, **kw):
-        counted.append(ops[0].shape[0])
-        return real_einsum(spec, *ops, **kw)
-
-    monkeypatch.setattr(ed.np, "einsum", counting)
-    gs = Emulated(x, THRESHOLD, "bf16-nearest", verify=True)
-    _verify_blocks(x, home, visitors, THRESHOLD, None, device=gs)
-    _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device=gs)
-    # 1,200 planted pairs in [0.93, 0.97]; random pairs sit near 0. Each pair is met at most twice
-    # per call (once in each row's home cluster), so two calls recompute at most 4 cells per pair.
-    assert 0 < sum(counted) <= 4 * 1200
+            want = blocked_pairs(x, None, cfg, clustering=res, all_pairs=all_pairs)
+            assert got.pairs == want.pairs and len(want.pairs) > 100
+    assert sum("redone on the CPU" in r.getMessage() for r in caplog.records) == 1

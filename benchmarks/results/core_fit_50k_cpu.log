@@ -1,0 +1,2 @@
+direct        6.99 s  recall@0 1.0000  recall@2 1.0000  
+core fp32     7.59 s  recall@0 1.0000  recall@2 1.0000  train 5.81  assign 1.78

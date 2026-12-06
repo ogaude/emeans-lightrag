@@ -1,0 +1,27 @@
+{
+ "env": {
+  "emeans_core": "0.2.0",
+  "n": 50000,
+  "k": 5000,
+  "device": "cpu"
+ },
+ "rows": [
+  {
+   "run": "direct",
+   "seconds": 6.991469143998984,
+   "detail": {},
+   "recall_0": 1.0,
+   "recall_2": 1.0
+  },
+  {
+   "run": "core fp32",
+   "seconds": 7.590974600003392,
+   "detail": {
+    "train": 5.807998552,
+    "assign": 1.779506637
+   },
+   "recall_0": 1.0,
+   "recall_2": 1.0
+  }
+ ]
+}

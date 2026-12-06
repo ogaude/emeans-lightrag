@@ -39,7 +39,7 @@ def data(n=3000, d=64, seed=0):
 def test_batched_equals_loop_cpu(k, neighbors, typed):
     x = data()
     codes = np.random.default_rng(1).integers(0, 3, x.shape[0]) if typed else None
-    res = cluster(x, k, backend="numpy", seed=0)
+    res = cluster(x, k, backend="cpu", seed=0)
     m = min(k, 1 + neighbors)
     probes = nearest_centroids(x, res.centroids, m, device="cpu") if m > 1 else res.labels.reshape(-1, 1)
     home, visitors = _cluster_lists(res.labels, probes, k)
@@ -56,7 +56,7 @@ def test_batched_equals_loop_cpu(k, neighbors, typed):
 @pytest.mark.skipif(not gpu_available(), reason="needs a GPU")
 def test_batched_gpu_matches_cpu():
     x = data(n=6000)
-    res = cluster(x, 600, backend="numpy", seed=0)
+    res = cluster(x, 600, backend="cpu", seed=0)
     probes = nearest_centroids(x, res.centroids, 3, device="cpu")
     home, visitors = _cluster_lists(res.labels, probes, 600)
     cpu, _ = _verify_blocks(x, home, visitors, 0.8, None, device="cpu")
@@ -68,6 +68,6 @@ def test_batched_gpu_matches_cpu():
 
 def test_blocked_pairs_sorted_and_unique():
     x = data()
-    search = blocked_pairs(x, None, DedupConfig(threshold=0.8, cluster_size=10, backend="numpy"))
+    search = blocked_pairs(x, None, DedupConfig(threshold=0.8, cluster_size=10, backend="cpu"))
     keys = [(i, j) for i, j, _ in search.pairs]
     assert keys == sorted(set(keys)) and all(i < j for i, j in keys)

@@ -1,0 +1,49 @@
+{
+ "env": {
+  "emeans_core": "0.2.0",
+  "n": 500000,
+  "k": 50000,
+  "device": "gpu"
+ },
+ "rows": [
+  {
+   "run": "direct",
+   "seconds": 3.3000172980027855,
+   "detail": {
+    "train": 2.6275626450005802
+   },
+   "recall_0": 1.0,
+   "recall_2": 1.0
+  },
+  {
+   "run": "core fp32",
+   "seconds": 26.025787589001993,
+   "detail": {
+    "train": 19.799647397,
+    "assign": 6.108659175
+   },
+   "recall_0": 1.0,
+   "recall_2": 1.0
+  },
+  {
+   "run": "core bf16",
+   "seconds": 8.753680968999106,
+   "detail": {
+    "train": 2.495399561,
+    "assign": 6.12235387
+   },
+   "recall_0": 1.0,
+   "recall_2": 1.0
+  },
+  {
+   "run": "core fp16",
+   "seconds": 9.134418862995517,
+   "detail": {
+    "train": 2.549852215,
+    "assign": 6.114997731
+   },
+   "recall_0": 0.9836065573770492,
+   "recall_2": 1.0
+  }
+ ]
+}

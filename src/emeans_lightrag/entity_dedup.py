@@ -39,15 +39,16 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import importlib
 import json
 import math
 import time
-import warnings
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+import emeans_core
 import numpy as np
 
 from ._backend import ClusterResult, _normalize, cluster, gpu_available, nearest_centroids
@@ -75,7 +76,7 @@ class DedupConfig:
     max_group_size: int = 10
     """Groups above this size are flagged ``needs_review`` and not applied."""
     backend: str = "auto"
-    """Clustering backend: auto, gpu, cpu, numpy or sklearn (see ``_backend``)."""
+    """Clustering backend: auto, gpu, cpu or sklearn (see ``_backend``)."""
     vectors: str = "names"
     """``"names"``: embed each entity name with the rag's embedding function (default).
     ``"stored"``: reuse the entity vectors LightRAG stored, which embed name AND
@@ -365,7 +366,9 @@ def blocked_pairs(
         try:
             return search("gpu")
         except Exception as exc:  # out of memory, driver error...: the CPU gives the same pairs
-            _warn_once("gpu-pairs", f"GPU pair check failed ({type(exc).__name__}: {exc}); redone on the CPU.")
+            emeans_core.warn_once(
+                "lightrag-gpu-pairs", "GPU pair check failed (%s: %s); redone on the CPU.", type(exc).__name__, exc
+            )
     return search("cpu")
 
 
@@ -391,116 +394,16 @@ def _pad(lists: Sequence[np.ndarray], width: int) -> np.ndarray:
     return out
 
 
-_WARNED: set[str] = set()
-
-
-def _warn_once(key: str, message: str) -> None:
-    if key not in _WARNED:
-        _WARNED.add(key)
-        warnings.warn(message, RuntimeWarning, stacklevel=3)
-
-
-def _reduced_fp32_matmul(torch) -> bool:
-    """True when torch may run float32 matrix products in TF32 or bf16.
-
-    The host process sets this (``torch.set_float32_matmul_precision("high")``,
-    ``allow_tf32``, ``fp32_precision = "tf32"``); it applies to our products too.
-    A setting that cannot be read counts as reduced.
-    """
-    try:
-        matmul = torch.backends.cuda.matmul
-        new = getattr(matmul, "fp32_precision", None)  # torch >= 2.9
-        if new is not None and new not in ("ieee", "none"):
-            return True
-        return torch.get_float32_matmul_precision() != "highest" or bool(matmul.allow_tf32)
-    except Exception:  # torch raises when the legacy and the new APIs were mixed
-        return True
-
-
-class _GpuSims:
-    """Batched cosine similarities on a torch device, float32-exact near the threshold.
-
-    The vectors go to the device whole when they take at most ``whole_bytes`` or
-    ``vram_share`` of the free device memory, else each block uploads only the
-    rows it uses. When the host process lets
-    float32 products run in TF32 or bf16 (about 1e-3 and 8e-3 error on unit
-    vectors), every similarity the device puts at ``threshold - margin`` or
-    above is recomputed in float64 on the CPU, so the pairs found, their
-    similarities and the per-row bounds are those of a float32 product.
-    """
-
-    whole_bytes = 64 << 20
-    vram_share = 0.25
-    margin = 2e-2
-    _recompute_rows = 1 << 14
-
-    def __init__(self, x: np.ndarray, threshold: float, device: str = "cuda", verify: bool | None = None) -> None:
-        import torch
-
-        self.torch = torch
-        self.x = np.ascontiguousarray(x, dtype=np.float32)
-        self.threshold = threshold
-        self.device = torch.device(device)
-        self.whole = torch.from_numpy(self.x).to(self.device) if self._fits_whole() else None
-        self.verify = _reduced_fp32_matmul(torch) if verify is None else verify
-        if self.verify and verify is None:
-            _warn_once(
-                "reduced-precision",
-                "torch runs float32 matrix products in reduced precision (TF32/bf16) in this process; "
-                "entity similarities near the threshold are recomputed in full precision on the CPU. "
-                'torch.set_float32_matmul_precision("highest") avoids the extra work.',
-            )
-
-    def _fits_whole(self) -> bool:
-        if self.x.nbytes <= self.whole_bytes:
-            return True
-        if self.device.type != "cuda" or self.whole_bytes <= 0:
-            return False
-        try:
-            free, _ = self.torch.cuda.mem_get_info(self.device)
-        except Exception:
-            return False
-        return self.x.nbytes <= free * self.vram_share
-
-    def rows(self, idx: np.ndarray):
-        """The vectors of ``idx`` (non-negative, any shape) on the device."""
-        torch = self.torch
-        if self.whole is not None:
-            return self.whole[torch.from_numpy(idx).to(self.device)]
-        uniq, inv = np.unique(idx, return_inverse=True)
-        part = torch.from_numpy(self.x[uniq]).to(self.device)
-        return part[torch.from_numpy(inv.reshape(idx.shape)).to(self.device)]
-
-    def _bmm(self, a, b):
-        return self.torch.bmm(a, b.transpose(1, 2))
-
-    def sims(self, vi: np.ndarray, hi: np.ndarray):
-        """``sims[b, r, c] = x[vi[b, r]] . x[hi[b, c]]`` on the device.
-
-        Padding (index -1) reads row 0; those cells and the self-pairs are left
-        unverified, callers mask them out.
-        """
-        vc, hc = np.maximum(vi, 0), np.maximum(hi, 0)
-        sims = self._bmm(self.rows(vc), self.rows(hc))
-        if self.verify:
-            torch = self.torch
-            vt, ht = torch.from_numpy(vi).to(self.device), torch.from_numpy(hi).to(self.device)
-            real = (vt >= 0)[:, :, None] & (ht >= 0)[:, None, :] & (vt[:, :, None] != ht[:, None, :])
-            near = torch.nonzero((sims >= self.threshold - self.margin) & real, as_tuple=True)
-            vi, hi = vc, hc
-            b, r, c = (t.cpu().numpy() for t in near)
-            exact = np.empty(b.size, dtype=np.float32)
-            for s in range(0, b.size, self._recompute_rows):
-                e = slice(s, s + self._recompute_rows)
-                exact[e] = np.einsum("ij,ij->i", self.x[vi[b[e], r[e]]], self.x[hi[b[e], c[e]]], dtype=np.float64)
-            sims[near] = torch.from_numpy(exact).to(self.device, sims.dtype)
-        return sims
-
-
-def _sims_engine(x: np.ndarray, threshold: float, device: str | _GpuSims) -> _GpuSims | None:
-    if isinstance(device, _GpuSims):
-        return device
-    return _GpuSims(x, threshold) if device == "gpu" else None
+def _similarities(x: np.ndarray, threshold: float, device: str) -> emeans_core.BlockSimilarities:
+    """Block similarities on ``device``, float32-exact near the threshold whatever the host's torch settings."""
+    if device == "gpu" and emeans_core.fp32_matmul_reduced():
+        emeans_core.warn_once(
+            "lightrag-reduced-precision",
+            "torch runs float32 matrix products in reduced precision (TF32/bf16) in this process; "
+            "entity similarities near the threshold are recomputed in full precision on the CPU. "
+            'torch.set_float32_matmul_precision("highest") avoids the extra work.',
+        )
+    return emeans_core.BlockSimilarities(x, threshold, device=device)
 
 
 def _verify_blocks(
@@ -509,7 +412,7 @@ def _verify_blocks(
     visitors: Sequence[np.ndarray],
     threshold: float,
     codes: np.ndarray | None,
-    device: str | _GpuSims = "cpu",
+    device: str = "cpu",
     max_elements: int = 1 << 27,
 ) -> tuple[list[tuple[int, int, float]], int]:
     """Exact cosine of every (visitor, member) pair of every cluster, batched.
@@ -523,27 +426,14 @@ def _verify_blocks(
     n = x.shape[0]
     comparisons, groups = _padded_groups(home, visitors, x.shape[1], max_elements)
 
-    gs = _sims_engine(x, threshold, device)
+    block_sims = _similarities(x, threshold, device)
     found_keys: list[np.ndarray] = []
     found_sims: list[np.ndarray] = []
     for vi, hi in groups:
-        if gs is not None:
-            torch = gs.torch
-            vt, ht = torch.from_numpy(vi).to(gs.device), torch.from_numpy(hi).to(gs.device)
-            sims = gs.sims(vi, hi)
-            hit = (sims >= threshold) & (vt >= 0).unsqueeze(2) & (ht >= 0).unsqueeze(1)
-            b_idx, r, col = (t.cpu().numpy() for t in torch.nonzero(hit, as_tuple=True))
-            vals = sims[hit].float().cpu().numpy()
-        else:
-            sims = np.matmul(x[np.maximum(vi, 0)], x[np.maximum(hi, 0)].transpose(0, 2, 1))
-            hit = (sims >= threshold) & (vi >= 0)[:, :, None] & (hi >= 0)[:, None, :]
-            b_idx, r, col = np.nonzero(hit)
-            vals = sims[b_idx, r, col]
-        i, j = vi[b_idx, r], hi[b_idx, col]
-        keep = i != j
+        i, j, vals = block_sims.pairs(vi, hi)
         if codes is not None:
-            keep &= codes[i] == codes[j]
-        i, j, vals = i[keep], j[keep], vals[keep]
+            keep = codes[i] == codes[j]
+            i, j, vals = i[keep], j[keep], vals[keep]
         found_keys.append(np.minimum(i, j) * n + np.maximum(i, j))
         found_sims.append(vals.astype(np.float64))
 
@@ -664,7 +554,7 @@ def _scan_blocks(
     codes: np.ndarray | None,
     labels: np.ndarray,
     visits: np.ndarray,
-    device: str | _GpuSims = "cpu",
+    device: str = "cpu",
     max_elements: int = 1 << 27,
     chunk: int = _SCAN_CHUNK,
 ) -> _Scan:
@@ -690,8 +580,8 @@ def _scan_blocks(
     best = np.full(n, -1, dtype=np.int64)
     n_pairs = 0
 
-    gs = _sims_engine(x, threshold, device)
-    torch = gs.torch if gs is not None else None
+    block_sims = _similarities(x, threshold, device)
+    torch = importlib.import_module("torch") if device == "gpu" else None
 
     for vi_all, hi in groups:
         n_b, n_h = hi.shape
@@ -711,9 +601,9 @@ def _scan_blocks(
                 ok &= codes[vc][:, :, None] == codes[hc][:, None, :]
             lower = vi[:, :, None] < hi[:, None, :]
             foreign = labels[vc][:, :, None] != lab_h[:, None, :]
-            if gs is not None:
-                dev = gs.device
-                sims = gs.sims(vi, hi)
+            sims = block_sims.similarities(vi, hi)
+            if torch is not None:
+                dev = sims.device
                 hit = (sims >= threshold) & torch.from_numpy(ok).to(dev)
                 lo = torch.where(hit, sims, torch.full_like(sims, np.inf))
                 hi_s = torch.where(hit, sims, torch.full_like(sims, -np.inf))
@@ -726,7 +616,6 @@ def _scan_blocks(
                 check = hit & ~lower_t & torch.from_numpy(foreign).to(dev)
                 cb, cr, cc = (t.cpu().numpy() for t in torch.nonzero(check, as_tuple=True))
             else:
-                sims = np.matmul(x[vc], x[hc].transpose(0, 2, 1))
                 hit = (sims >= threshold) & ok
                 hi_s = np.where(hit, sims, np.float32(-np.inf))
                 lo = np.where(hit, sims, np.float32(np.inf))

@@ -33,7 +33,7 @@ from typing import Any
 
 import numpy as np
 
-from ._backend import BackendUnavailable, _normalize, cluster
+from ._backend import _normalize, cluster
 
 RerankFunc = Callable[..., Awaitable[list[dict[str, Any]]]]
 
@@ -53,8 +53,7 @@ class EmeansDiversityReranker:
     :param per_cluster: chunks kept per cluster (default 1).
     :param min_documents: below this many documents, no clustering is done and
         the documents are only scored (diversity has nothing to work with).
-    :param backend: clustering backend, ``"cpu"`` by default; falls back to
-        ``"numpy"`` when e-means is not installed.
+    :param backend: clustering backend, ``"cpu"`` by default.
     :param cache_size: embeddings kept in the in-memory LRU cache.
     """
 
@@ -162,10 +161,7 @@ class EmeansDiversityReranker:
             return order[: top_n or n]
         k = self.n_clusters or (top_n if top_n else math.ceil(n / self.cluster_size))
         k = max(1, min(k, n))
-        try:
-            labels = cluster(doc_vecs, k, backend=self.backend, seed=self.seed).labels
-        except BackendUnavailable:
-            labels = cluster(doc_vecs, k, backend="numpy", seed=self.seed).labels
+        labels = cluster(doc_vecs, k, backend=self.backend, seed=self.seed, nepochs=None).labels
         taken: dict[int, int] = {}
         keep: list[int] = []
         for i in order:

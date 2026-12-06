@@ -4,9 +4,9 @@
 > - Commands: `emeans-lightrag dedup` (plan), `emeans-lightrag dedup --apply
 >   --from-report plan.json --log dedup_log.jsonl` (apply) and
 >   `emeans-lightrag recall`, instead of `python -m lightrag.tools.entity_dedup`.
-> - Backends: GPU e-means (`emeans-rocm`) when available; without faiss >= 1.16
->   it falls back to a numpy Lloyd k-means, not to all pairs (`--k 1` forces
->   all pairs).
+> - Backends: GPU e-means (`emeans-rocm`) when available, else e-means on the
+>   CPU through `emeans-core`, which installs faiss; there is no automatic
+>   fallback to all pairs (`--k 1` forces all pairs).
 > - The embedding function can also be given as `--embedding-func
 >   package.module:factory` (and `--name-embedding-func` for names only), so
 >   the `api` extra is not required.

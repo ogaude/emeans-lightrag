@@ -30,7 +30,7 @@ def planted(n_base=400, d=32, n_dupes=60, noise=0.05, seed=0):
     return x, truth
 
 
-@pytest.mark.parametrize("backend", ["numpy", "cpu", "sklearn"])
+@pytest.mark.parametrize("backend", ["cpu", "sklearn"])
 def test_cluster_backends_label_every_row(backend):
     x, _ = planted()
     res = cluster(x, 8, backend=backend)
@@ -43,7 +43,7 @@ def test_cluster_backends_label_every_row(backend):
 def test_cluster_k_is_clamped_and_trivial():
     x, _ = planted(n_base=5, n_dupes=0)
     assert cluster(x, 1).backend == "trivial"
-    assert cluster(x, 50, backend="numpy").centroids.shape[0] == 5
+    assert cluster(x, 50, backend="cpu").centroids.shape[0] == 5
 
 
 def test_resolve_backend_rejects_unknown():
@@ -57,7 +57,7 @@ def test_nearest_centroids_best_first():
     assert nearest_centroids(x, c, 3).tolist() == [[0, 1, 2]]
 
 
-@pytest.mark.parametrize("backend", ["numpy", "cpu"])
+@pytest.mark.parametrize("backend", ["cpu"])
 def test_blocked_search_finds_planted_pairs(backend):
     x, truth = planted()
     cfg = DedupConfig(threshold=0.95, cluster_size=20, neighbor_clusters=2, backend=backend)
@@ -70,8 +70,8 @@ def test_blocked_search_finds_planted_pairs(backend):
 
 def test_neighbor_clusters_do_not_lower_recall():
     x, _ = planted(noise=0.15, seed=3)
-    base = DedupConfig(threshold=0.9, cluster_size=10, backend="numpy")
-    clustering = cluster(x, base.resolve_k(x.shape[0]), backend="numpy")
+    base = DedupConfig(threshold=0.9, cluster_size=10, backend="cpu")
+    clustering = cluster(x, base.resolve_k(x.shape[0]), backend="cpu")
     recalls = [
         blocking_recall(
             x,
@@ -114,7 +114,7 @@ def test_groups_union_and_review_flag():
 def test_plan_json_roundtrip(tmp_path):
     x, _ = planted(n_base=50, n_dupes=10)
     recs = [EntityRecord(f"name {i}", "T", i % 3) for i in range(x.shape[0])]
-    plan = plan_from_vectors(recs, x, DedupConfig(threshold=0.95, cluster_size=10, backend="numpy"))
+    plan = plan_from_vectors(recs, x, DedupConfig(threshold=0.95, cluster_size=10, backend="cpu"))
     assert plan.n_merges == 10
     plan.write_json(tmp_path / "p.json")
     plan.write_csv(tmp_path / "p.csv")

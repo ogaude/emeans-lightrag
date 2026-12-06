@@ -1,0 +1,4 @@
+direct        3.30 s  recall@0 1.0000  recall@2 1.0000  train 2.63
+core fp32    26.03 s  recall@0 1.0000  recall@2 1.0000  train 19.80  assign 6.11
+core bf16     8.75 s  recall@0 1.0000  recall@2 1.0000  train 2.50  assign 6.12
+core fp16     9.13 s  recall@0 0.9836  recall@2 1.0000  train 2.55  assign 6.11

@@ -34,7 +34,7 @@ def make(seed: int, pile: bool):
         x[:200] = x[0] + 0.01 * rng.normal(size=(200, d))
     x = x.astype(np.float32)
     types = [str(t) for t in rng.integers(0, 2, n)]
-    cfg = DedupConfig(threshold=0.9, cluster_size=12, neighbor_clusters=2, max_group_size=6, backend="numpy", seed=seed)
+    cfg = DedupConfig(threshold=0.9, cluster_size=12, neighbor_clusters=2, max_group_size=6, backend="cpu", seed=seed)
     # Keep the threshold away from every similarity: an FP32 dot product can differ by an ulp
     # between product shapes, which flips a pair sitting exactly on the threshold.
     xn = x / np.linalg.norm(x, axis=1, keepdims=True)
@@ -83,7 +83,7 @@ def test_scan_independent_of_chunking(chunk, max_elements):
     xn = x / np.linalg.norm(x, axis=1, keepdims=True)
     n = xn.shape[0]
     k = cfg.resolve_k(n)
-    res = cluster(xn, k, backend="numpy", seed=0)
+    res = cluster(xn, k, backend="cpu", seed=0)
     probes = nearest_centroids(xn, res.centroids, 3, device="cpu")
     home, visitors = _cluster_lists(res.labels, probes, k)
     codes = _type_codes(types, n)
@@ -119,7 +119,7 @@ def test_pile_memory_is_linear():
     x = rng.normal(size=(n, d)).astype(np.float32)
     x[:m] = x[0] + 0.01 * rng.normal(size=(m, d)).astype(np.float32)
     recs = [EntityRecord(f"e{i}", "T", 1) for i in range(n)]
-    cfg = DedupConfig(threshold=0.95, cluster_size=10, k=4, neighbor_clusters=1, backend="numpy")
+    cfg = DedupConfig(threshold=0.95, cluster_size=10, k=4, neighbor_clusters=1, backend="cpu")
     tracemalloc.start()
     plan = plan_from_vectors(recs, x, cfg)
     peak = tracemalloc.get_traced_memory()[1]

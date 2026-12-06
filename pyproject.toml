@@ -18,18 +18,17 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
+  "emeans-core>=0.2,<0.3",
   "lightrag-hku>=1.4.9",
   "numpy>=2.0",
 ]
 
 [project.optional-dependencies]
-# e-means on CPU (faiss.contrib.e_means ships in faiss-cpu >= 1.16.0).
-emeans = ["faiss-cpu>=1.16.0"]
 # e-means on GPU through the ROCm fork. Install a ROCm (or CUDA) torch FIRST:
 # torch is deliberately not listed, pip would otherwise pull the default CUDA wheel.
-gpu = ["emeans-rocm>=0.2.5"]
+gpu = ["emeans-core[rocm]>=0.2,<0.3"]
 # Benchmark baselines.
-bench = ["scikit-learn>=1.5", "faiss-cpu>=1.16.0"]
+bench = ["scikit-learn>=1.5"]
 
 [project.scripts]
 emeans-lightrag = "emeans_lightrag.cli:main"
@@ -44,7 +43,7 @@ path = "src/emeans_lightrag/__init__.py"
 packages = ["src/emeans_lightrag"]
 
 [dependency-groups]
-dev = ["pytest>=8.4", "pytest-asyncio>=1.0", "ruff>=0.6", "scikit-learn>=1.5", "faiss-cpu>=1.16.0"]
+dev = ["pytest>=8.4", "pytest-asyncio>=1.0", "ruff>=0.6", "scikit-learn>=1.5"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

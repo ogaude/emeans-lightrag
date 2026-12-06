@@ -49,7 +49,7 @@ async def test_plan_finds_exactly_the_planted_groups(working_dir, cluster_size):
     rag = await _open(working_dir)
     try:
         plan = await plan_dedup(
-            rag, DedupConfig(threshold=THRESHOLD, cluster_size=cluster_size, neighbor_clusters=2, backend="numpy")
+            rag, DedupConfig(threshold=THRESHOLD, cluster_size=cluster_size, neighbor_clusters=2, backend="cpu")
         )
     finally:
         await rag.finalize_storages()
@@ -61,7 +61,7 @@ async def test_plan_finds_exactly_the_planted_groups(working_dir, cluster_size):
 async def test_cross_type_merges_jaguars(working_dir):
     rag = await _open(working_dir)
     try:
-        plan = await plan_dedup(rag, DedupConfig(threshold=0.5, k=1, cross_type=True, backend="numpy"))
+        plan = await plan_dedup(rag, DedupConfig(threshold=0.5, k=1, cross_type=True, backend="cpu"))
     finally:
         await rag.finalize_storages()
     assert any({"Jaguar", "Jaguar Cars"} <= {g.target, *g.sources} for g in plan.groups)
@@ -87,7 +87,7 @@ def test_cli_dry_run_changes_nothing(working_dir, tmp_path, capsys, mode_args):
             "--threshold",
             str(THRESHOLD),
             "--backend",
-            "numpy",
+            "cpu",
             "--cluster-size",
             "3",
             "--out",
@@ -132,7 +132,7 @@ def test_apply_merges_and_resumes(working_dir, tmp_path):
                 "--threshold",
                 str(THRESHOLD),
                 "--backend",
-                "numpy",
+                "cpu",
                 "--out",
                 str(plan_path),
                 "--embedding-func",
@@ -200,7 +200,7 @@ def test_apply_merges_and_resumes(working_dir, tmp_path):
 async def test_apply_skips_groups_whose_sources_are_gone(working_dir, tmp_path):
     rag = await _open(working_dir)
     try:
-        plan = await plan_dedup(rag, DedupConfig(threshold=THRESHOLD, k=1, backend="numpy"))
+        plan = await plan_dedup(rag, DedupConfig(threshold=THRESHOLD, k=1, backend="cpu"))
         paris = next(g for g in plan.groups if "Paris" in {g.target, *g.sources})
         for source in paris.sources:
             await rag.adelete_by_entity(source)
