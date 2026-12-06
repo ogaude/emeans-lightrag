@@ -74,9 +74,10 @@ How it works:
    are flagged `needs_review` and not applied. The plan lists every pair of the
    groups it applies; a `needs_review` group lists each member's most similar
    pair (`pairs_complete: false`), with min/max similarity over all its pairs.
-   Memory stays linear in the number of entities: a pile of 16 000
-   near-identical names (6.1 M pairs) plans in 625 MB, against 2.2 GB when every
-   pair was kept.
+   Memory stays linear in the number of entities: with 8 000 near-identical
+   names among 40 000 (synthetic 64-d vectors, CPU, 1.2 M pairs), the process
+   peaks at 394 MB, against 920 MB when every pair is kept
+   ([pile_memory_cpu.log](benchmarks/results/pile_memory_cpu.log)).
 5. `--apply` calls `rag.amerge_entities(sources, target)` group by group (inside
    LightRAG's admin write gate) and logs one JSON line per group; a rerun skips
    what is done.
@@ -210,13 +211,17 @@ stayed 1.000.
 Verification stays float32 even when the process running the tool lets torch
 use TF32 or bf16 for float32 products (`torch.set_float32_matmul_precision`,
 `allow_tf32`, `fp32_precision`): those keep 10 (TF32) or 7 (bf16) mantissa
-bits of each input instead of 23, enough to move a pair across 0.95. The tool detects that setting, warns once, and
-recomputes on the CPU every similarity the GPU puts at threshold - 0.02 or
-above; it does not change the setting. At 500 000 the verification step took
+bits of each input instead of 23, enough to move a pair across 0.95. The tool
+detects that setting, logs one warning, and recomputes on the CPU every
+similarity the GPU puts at threshold - 0.02 or above; it does not change the
+setting. At 500 000 the verification step took
 0.29 s at the default precision and 0.33 s with `high` requested, with the
 same 6 026 pairs ([v6 logs](benchmarks/results/profile_500k_v6_highest.log),
 [high](benchmarks/results/profile_500k_v6_high.log)). The RX 9060 XT ignores
-the TF32 request, so this measures the extra check only. If the GPU
+the TF32 request, so this measures the extra check only. The GPU times in this
+section use the search that returns every pair (`blocked_pairs`, as `recall`
+does); `dedup` streams the same comparisons into groups instead, which has not
+been timed on the GPU at these sizes. If the GPU
 verification fails (out of memory, driver error), it warns and is redone on
 the CPU. The vectors are copied to the GPU whole when they take at most a
 quarter of the free GPU memory (or at most 64 MB), otherwise block by block.
@@ -478,8 +483,8 @@ ruff check src tests
 ```
 
 GPU tests (marker `gpu`) skip unless torch sees a GPU.
-`tests/test_gpu_precision.py` needs torch but no GPU: it emulates TF32 and
-bf16 by rounding the inputs' mantissas, and skips without torch.
+`tests/test_gpu_precision.py` skips without torch; its TF32 and bf16 tests,
+which round the inputs' mantissas, also need a GPU.
 
 ## License
 

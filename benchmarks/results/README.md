@@ -19,6 +19,7 @@ cites the current ones.
 | `profile_500k_v7_core.{json,log}` | same, on emeans-core 0.2.0 (neighbor-cluster choice and pair similarities) | `profile_blocking.py` |
 | `core_fit_500k_gpu.{json,log}`, `core_fit_50k_cpu.{json,log}` | `emeans_core.fit` against a direct e-means call | `compare_core_fit.py` |
 | `core_recall_real_names.log` | blocking recall on the real names (bge-m3, all rows, types ignored), before (`old/`) and after the move to emeans-core | inline script, not kept (output only) |
+| `pile_memory_cpu.{json,log}` | peak memory of a plan with 0, 8 000 or 16 000 near-identical names among 40 000, streamed against all pairs kept (CPU) | `bench_pile_memory.py` |
 | `probe_variants_500k.log` | neighbor-cluster choice: float32/float16/bfloat16, topk vs argmax, agreement with float32 | inline script, not kept (output only) |
 | `epochs_rx9060xt.{json,log}` | e-means epochs vs k-means iterations, real names + synthetic 50k-500k | `bench_epochs.py` |
 | `epochs_real_names_check.json` | first epochs run, real names only (sanity check) | `bench_epochs.py` |

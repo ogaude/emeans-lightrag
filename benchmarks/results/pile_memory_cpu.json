@@ -1,0 +1,64 @@
+{
+ "rows": [
+  {
+   "n": 40000,
+   "pile": 0,
+   "dim": 64,
+   "mode": "stream",
+   "seconds": 1.6834152830051607,
+   "peak_mb": 242.64453125,
+   "n_pairs": 0,
+   "groups": 0
+  },
+  {
+   "n": 40000,
+   "pile": 0,
+   "dim": 64,
+   "mode": "all-pairs",
+   "seconds": 1.54725198399683,
+   "peak_mb": 226.6640625,
+   "n_pairs": 0,
+   "groups": 0
+  },
+  {
+   "n": 40000,
+   "pile": 8000,
+   "dim": 64,
+   "mode": "stream",
+   "seconds": 3.782438893998915,
+   "peak_mb": 393.796875,
+   "n_pairs": 1212672,
+   "groups": 1
+  },
+  {
+   "n": 40000,
+   "pile": 8000,
+   "dim": 64,
+   "mode": "all-pairs",
+   "seconds": 3.0912796780030476,
+   "peak_mb": 919.51171875,
+   "n_pairs": 1212672,
+   "groups": 1
+  },
+  {
+   "n": 40000,
+   "pile": 16000,
+   "dim": 64,
+   "mode": "stream",
+   "seconds": 2.605560604999482,
+   "peak_mb": 360.18359375,
+   "n_pairs": 1525678,
+   "groups": 1
+  },
+  {
+   "n": 40000,
+   "pile": 16000,
+   "dim": 64,
+   "mode": "all-pairs",
+   "seconds": 3.259837288002018,
+   "peak_mb": 728.140625,
+   "n_pairs": 1525678,
+   "groups": 1
+  }
+ ]
+}
