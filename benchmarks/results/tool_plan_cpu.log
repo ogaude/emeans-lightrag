@@ -1,0 +1,12 @@
+ old exhaustive n= 10000 pile=    0:   0.47 s (of [0.485, 0.472, 0.474]), peak 771 MB, 200 pairs
+ new exhaustive n= 10000 pile=    0:   0.43 s (of [0.45, 0.426, 0.474]), peak 268 MB, 200 pairs
+ old exhaustive n= 50000 pile=    0:  12.00 s (of [12.18, 12.143, 11.999]), peak 1752 MB, 1000 pairs
+ new exhaustive n= 50000 pile=    0:  14.41 s (of [14.411, 15.513, 15.656]), peak 784 MB, 1000 pairs
+ old exhaustive n= 30000 pile= 8000:  37.44 s (of [37.443, 38.913, 38.269]), peak 12409 MB, 32004000 pairs
+ new exhaustive n= 30000 pile= 8000:  10.26 s (of [10.256, 10.824, 10.49]), peak 607 MB, 32004000 pairs
+ old     emeans n= 10000 pile=    0:   0.61 s (of [0.647, 0.619, 0.607]), peak 624 MB, 200 pairs
+ new     emeans n= 10000 pile=    0:   0.63 s (of [0.631, 0.64, 0.626]), peak 632 MB, 200 pairs
+ old     emeans n= 50000 pile=    0:   6.81 s (of [6.81, 7.006, 7.246]), peak 1113 MB, 1000 pairs
+ new     emeans n= 50000 pile=    0:   7.30 s (of [7.305, 7.619, 7.442]), peak 1114 MB, 1000 pairs
+ old     emeans n= 40000 pile= 8000:   6.16 s (of [6.185, 6.401, 6.163]), peak 1170 MB, 1296443 pairs
+ new     emeans n= 40000 pile= 8000:   4.97 s (of [4.974, 5.641, 5.408]), peak 1041 MB, 1296443 pairs
