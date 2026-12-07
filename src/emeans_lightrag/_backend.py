@@ -8,10 +8,7 @@ exact clustering quality matters only through the recall that
 
 Importing this module imports neither torch nor faiss.
 
-- ``"gpu"``: ``Emeans`` from ``emeans_rocm`` (AMD ROCm and NVIDIA) or from
-  ``faiss.contrib.e_means`` (NVIDIA), on a torch device that is a GPU. Called
-  directly: ``emeans_core.fit`` labels the rows in a separate float32 pass, which
-  blocking does not need (candidate pairs are verified exactly afterwards).
+- ``"gpu"``: ``emeans_core.fit`` on the GPU torch sees, trained in bf16.
 - ``"cpu"``: ``emeans_core.fit`` on the CPU.
 - ``"auto"``: ``"gpu"`` when a GPU is visible, else ``"cpu"``.
 - ``"sklearn"`` (``MiniBatchKMeans``): benchmark baseline, never picked by ``"auto"``.
@@ -19,7 +16,6 @@ Importing this module imports neither torch nor faiss.
 
 from __future__ import annotations
 
-import importlib
 import os
 import time
 from dataclasses import dataclass, field
@@ -44,14 +40,6 @@ class BackendUnavailable(RuntimeError):
     """The requested backend cannot run on this machine."""
 
 
-def _gpu_engine():
-    """The module providing the GPU ``Emeans``: the ROCm port first, then faiss's copy."""
-    try:
-        return importlib.import_module("emeans_rocm"), "emeans_rocm"
-    except ImportError:
-        return importlib.import_module("faiss.contrib.e_means"), "faiss.contrib.e_means"
-
-
 def gpu_available() -> bool:
     """True when torch is installed and sees a usable GPU (ROCm or CUDA)."""
     if os.environ.get("EMEANS_LIGHTRAG_DISABLE_GPU"):
@@ -69,26 +57,21 @@ def _normalize(x: np.ndarray) -> np.ndarray:
 def _run_gpu(x: np.ndarray, k: int, seed: int, nepochs: int) -> ClusterResult:
     if not gpu_available():
         raise BackendUnavailable("torch with a visible GPU is required for the gpu backend")
-    import torch
-
-    module, module_name = _gpu_engine()
-    em = module.Emeans(x.shape[1], k, nepochs=nepochs, seed=seed, spherical=True)
-    xt = torch.from_numpy(x).to("cuda")
     t0 = time.perf_counter()
-    centroids, labels = em.train(xt)
-    torch.cuda.synchronize()
-    seconds = time.perf_counter() - t0
-    recipe = getattr(em, "recipe", {}) or {}
+    # bf16 training: much faster than fp32, and candidate pairs are verified in float32 afterwards.
+    out = emeans_core.fit(
+        x, k, spherical=True, device="gpu", precision="bf16", init="sample", nepochs=nepochs, seed=seed
+    )
     return ClusterResult(
-        labels=labels.detach().to("cpu").numpy().astype(np.int64),
-        centroids=centroids.detach().to("cpu", torch.float32).numpy(),
+        labels=out.labels,
+        centroids=out.centroids,
         backend="gpu",
         detail={
-            "library": module_name,
-            "assignment_backend": recipe.get("assignment_backend"),
-            "device": torch.cuda.get_device_name(0),
+            "library": out.info["engine"],
+            "assignment_backend": out.info["assignment_backend"],
+            "device": out.info["device_name"],
         },
-        seconds=seconds,
+        seconds=time.perf_counter() - t0,
     )
 
 

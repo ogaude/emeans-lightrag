@@ -26,7 +26,7 @@ Clustering and similarity products come from
 [emeans-core](https://pypi.org/project/emeans-core/), which installs faiss-cpu.
 
 GPU (AMD ROCm or NVIDIA): install a GPU build of PyTorch **first**, then the
-`gpu` extra (`emeans-rocm`). torch is deliberately not a dependency: pip would
+`gpu` extra (it installs `emeans-core[rocm]`). torch is deliberately not a dependency: pip would
 otherwise replace a ROCm torch with the default CUDA wheel.
 
 ```bash
@@ -39,7 +39,7 @@ Requires Python >= 3.11 and `lightrag-hku >= 1.4.9` (tested with 1.4.16 and 1.5.
 
 | Backend | When `auto` picks it | Library |
 |---|---|---|
-| `gpu` | torch sees a GPU | `emeans_rocm.Emeans` or `faiss.contrib.e_means.Emeans` |
+| `gpu` | torch sees a GPU | `emeans_core.fit` (GPU, bf16 training) |
 | `cpu` | no GPU | `emeans_core.fit` (faiss e-means) |
 | `sklearn` | never (benchmark baseline) | `MiniBatchKMeans` |
 
@@ -228,11 +228,12 @@ quarter of the free GPU memory (or at most 64 MB), otherwise block by block.
 
 These tables predate the move to emeans-core. With it, the same profile at
 500 000 takes 6.1 s with the same 6 026 pairs
-([v7](benchmarks/results/profile_500k_v7_core.log)). GPU clustering still calls
-e-means directly: `emeans_core.fit` took 26.0 s there in float32 and 8.8 s in
-bf16, 6.1 s of each for a separate float32 labelling pass, against 3.3 s
-([core_fit_500k_gpu.log](benchmarks/results/core_fit_500k_gpu.log)). On the CPU
-`emeans_core.fit` is used: 7.6 s against 7.0 s for a direct call at 50 000
+([v7](benchmarks/results/profile_500k_v7_core.log)). All of these GPU times,
+v7 included, called the e-means engine directly for the clustering. It now goes
+through `emeans_core.fit` with bf16 training, which is slower: 8.8 s against
+3.3 s at 500 000, because it labels the rows in a separate float32 pass (6.1 s)
+([core_fit_500k_gpu.log](benchmarks/results/core_fit_500k_gpu.log)). The whole
+search has not been timed again since. On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000
 ([core_fit_50k_cpu.log](benchmarks/results/core_fit_50k_cpu.log)).
 
 The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in
@@ -252,7 +253,8 @@ Where the GPU stops mattering, honestly:
   entities (6x at 200k, 10x at 500k).
 - **For the clustering itself, e-means on the GPU is 30x (10k) to 118x (500k)
   faster than e-means on the CPU** (3.27 s vs 386.6 s at 500k); the whole
-  blocked search is 50x (200k) to 80x (500k) faster on the GPU.
+  blocked search is 50x (200k) to 80x (500k) faster on the GPU. These ratios
+  predate GPU clustering through `emeans_core.fit` (see above).
 - The diversity reranker clusters tens of chunks per query: CPU, always.
 
 #### e-means epochs vs k-means iterations

@@ -13,7 +13,7 @@ vectors):
   and 2 neighbor clusters. ``recall@0`` is the sensitive one: it only counts
   duplicate pairs that landed in the *same* cluster.
 
-Methods: e-means GPU (emeans-rocm) and CPU (faiss.contrib.e_means) by epochs;
+Methods: e-means on the GPU and the CPU (``emeans_core.fit``) by epochs;
 k-means by full Lloyd iterations: on the GPU (plain torch implementation, same
 spherical update, random init) and on the CPU (faiss ``Kmeans``); sklearn
 ``MiniBatchKMeans`` by epochs (``max_iter`` = passes over the data, early

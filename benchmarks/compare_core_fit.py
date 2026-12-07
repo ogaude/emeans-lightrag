@@ -1,7 +1,8 @@
-"""Why the GPU backend calls e-means directly: ``emeans_core.fit`` against ``_backend.cluster``.
+"""``emeans_core.fit`` by training precision on the GPU, or against a direct ``NumpyEmeans`` call on the CPU.
 
 Same data, ``k = n / 10``, 3 epochs, sampled seeds; warm (one untimed run first).
-``--device cpu`` compares with a direct ``NumpyEmeans`` call instead.
+The ``direct`` row of ``core_fit_500k_gpu`` is the GPU engine this package called
+itself until it moved to ``emeans_core.fit``; that code is in commit 4512d21.
 
     python benchmarks/compare_core_fit.py --n 500000 --out benchmarks/results/core_fit_500k.json
 """
@@ -17,7 +18,7 @@ import emeans_core
 import numpy as np
 from bench_blocking import make_data
 
-from emeans_lightrag._backend import ClusterResult, _normalize, cluster
+from emeans_lightrag._backend import ClusterResult, _normalize
 from emeans_lightrag.entity_dedup import DedupConfig, blocking_recall
 
 
@@ -32,9 +33,6 @@ def main() -> None:
     k = args.n // 10
 
     def direct() -> tuple[np.ndarray, np.ndarray, dict]:
-        if args.device == "gpu":
-            res = cluster(x, k, backend="gpu", nepochs=3)
-            return res.labels, res.centroids, {"train": res.seconds}
         from faiss.contrib.e_means import NumpyEmeans
 
         centroids, labels = NumpyEmeans(x.shape[1], k, nepochs=3, seed=1234, spherical=True).train(x)
@@ -49,9 +47,10 @@ def main() -> None:
 
         return run
 
-    runs = {"direct": direct, "core fp32": core("fp32")}
     if args.device == "gpu":
-        runs |= {"core bf16": core("bf16"), "core fp16": core("fp16")}
+        runs = {f"core {p}": core(p) for p in ("fp32", "bf16", "fp16")}
+    else:
+        runs = {"direct": direct, "core fp32": core("fp32")}
     rows = []
     for name, run in runs.items():
         run()

@@ -17,7 +17,7 @@ cites the current ones.
 | `profile_500k_v5_{highest,high}.{json,log}` | same, at commit 3a3b61b, float32 precision `highest` / `high` (TF32 requested); `high` verifies near-threshold similarities on the CPU, padding cells included (fixed next) | `profile_blocking.py --precision` |
 | `profile_500k_v6_{highest,high}.{json,log}` | same, at commit b9a59ac, after the padding fix | `profile_blocking.py --precision` |
 | `profile_500k_v7_core.{json,log}` | same, on emeans-core 0.2.0 (neighbor-cluster choice and pair similarities) | `profile_blocking.py` |
-| `core_fit_500k_gpu.{json,log}`, `core_fit_50k_cpu.{json,log}` | `emeans_core.fit` against a direct e-means call | `compare_core_fit.py` |
+| `core_fit_500k_gpu.{json,log}`, `core_fit_50k_cpu.{json,log}` | `emeans_core.fit` against a direct e-means call (the GPU `direct` row: script at commit 4512d21) | `compare_core_fit.py` |
 | `core_recall_real_names.log` | blocking recall on the real names (bge-m3, all rows, types ignored), before (`old/`) and after the move to emeans-core | inline script, not kept (output only) |
 | `pile_memory_cpu.{json,log}` | peak memory of a plan with 0, 8 000 or 16 000 near-identical names among 40 000, streamed against all pairs kept (CPU) | `bench_pile_memory.py` |
 | `tool_plan_cpu.{json,log}` | time and peak memory of a plan in the LightRAG port, before (`old`, every pair stored) and after (`new`) the streamed search, with and without a pile (CPU, 3 runs each, log shows the fastest) | `bench_tool_plan.py` |
