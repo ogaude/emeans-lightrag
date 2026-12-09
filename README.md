@@ -358,6 +358,13 @@ the row's 3 nearest clusters instead of its own plus the 2 nearest others), gave
 0.997 (1 missed) for that setting
 ([recall_mix_names_3ep.json](benchmarks/results/recall_mix_names_3ep.json)),
 and all 316 with 5 epochs ([recall_mix_names.json](benchmarks/results/recall_mix_names.json)).
+The difference is the seed's, not the move's: the last bits of the normalised
+rows changed (core's `l2_normalize` against a plain division), which moved where
+e-means ends from seed 1234, while the neighbor rule and the label kind changed
+nothing. Over seeds 1 to 20 both versions miss about one pair: 1.25 on average
+with emeans-core against 1.30 with faiss's e-means called directly, 0 to 3 each,
+equal on 19 of 20 seeds
+([recall_seeds_core025.log](benchmarks/results/recall_seeds_core025.log)).
 With a second embedding model (embeddinggemma-2, section 2) the defaults found
 all 444 pairs at its working threshold 0.97
 ([recall_mix_names_gemma_0.97_core025.log](benchmarks/results/recall_mix_names_gemma_0.97_core025.log)).

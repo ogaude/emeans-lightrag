@@ -41,6 +41,7 @@ cites the current ones.
 | `merge_overlap_mix_core025.{json,log}` | `merge_overlap_mix` from the `_core025` plans | `merge_overlap.py --suffix core025` |
 | `name_vs_stored_stats_core025.json` | `name_vs_stored_stats` from the 0.2.5 stored-vector plan at 0.88; its 2 `needs_review` groups list only each member's best pair, so it counts 610 listed pairs, not all 714, and is not used in the README | `name_vs_stored_stats.py` |
 | `dry_run_timing_core025.{json,log}` | per-stage seconds of a dry run at the defaults (bge-m3 names, 0.95, CPU), 3 runs | `emeans-lightrag dedup` |
+| `recall_seeds_core025.{json,log}` | real-graph blocking recall (bge-m3 names, 0.90, defaults) over seeds 1-20, faiss `NumpyEmeans` called directly against `emeans_core.fit`; seed 1234 with both neighbor rules, both label kinds and both normalisations | `recall_seeds.py` |
 | `tool_plan_cpu.{json,log}` | time and peak memory of a plan in the LightRAG port, before (`old`, every pair stored) and after (`new`) the streamed search, with and without a pile (CPU, 3 runs each, log shows the fastest) | `bench_tool_plan.py` |
 | `probe_variants_500k.log` | neighbor-cluster choice: float32/float16/bfloat16, topk vs argmax, agreement with float32 | inline script, not kept (output only) |
 | `epochs_rx9060xt.{json,log}` | e-means epochs vs k-means iterations, real names + synthetic 50k-500k | `bench_epochs.py` |

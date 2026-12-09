@@ -1,0 +1,31 @@
+7633 names, k 764, threshold 0.9, true pairs 316, emeans-core 0.2.5
+seed  1  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed  2  missed: faiss NumpyEmeans 3  emeans_core.fit 3
+seed  3  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed  4  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed  5  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed  6  missed: faiss NumpyEmeans 2  emeans_core.fit 2
+seed  7  missed: faiss NumpyEmeans 2  emeans_core.fit 2
+seed  8  missed: faiss NumpyEmeans 3  emeans_core.fit 2
+seed  9  missed: faiss NumpyEmeans 0  emeans_core.fit 0
+seed 10  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed 11  missed: faiss NumpyEmeans 0  emeans_core.fit 0
+seed 12  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed 13  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed 14  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed 15  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed 16  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+seed 17  missed: faiss NumpyEmeans 2  emeans_core.fit 2
+seed 18  missed: faiss NumpyEmeans 0  emeans_core.fit 0
+seed 19  missed: faiss NumpyEmeans 3  emeans_core.fit 3
+seed 20  missed: faiss NumpyEmeans 1  emeans_core.fit 1
+mean missed of 316: faiss NumpyEmeans 1.30, emeans_core.fit 1.25; equal on 19 of 20 seeds
+seed 1234: the two normalisations differ in 3687811 of 7816192 values
+  x / norm (2026-12-02 code)  last training pass     rule old: 1 missed ['voiced ~ voices (0.902)']
+  x / norm (2026-12-02 code)  last training pass     rule new: 1 missed ['voiced ~ voices (0.902)']
+  x / norm (2026-12-02 code)  nearest final centroid rule old: 1 missed ['voiced ~ voices (0.902)']
+  x / norm (2026-12-02 code)  nearest final centroid rule new: 1 missed ['voiced ~ voices (0.902)']
+  l2_normalize                last training pass     rule old: 2 missed ['created ~ created in (0.904)', 'linked scenes in ~ links scenes in (0.902)']
+  l2_normalize                last training pass     rule new: 2 missed ['created ~ created in (0.904)', 'linked scenes in ~ links scenes in (0.902)']
+  l2_normalize                nearest final centroid rule old: 2 missed ['created ~ created in (0.904)', 'linked scenes in ~ links scenes in (0.902)']
+  l2_normalize                nearest final centroid rule new: 2 missed ['created ~ created in (0.904)', 'linked scenes in ~ links scenes in (0.902)']
