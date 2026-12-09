@@ -1,0 +1,59 @@
+{
+ "env": {
+  "emeans_core": "0.2.4",
+  "gpu_engine": "emeans-rocm 0.2.16",
+  "torch": "2.14.0+rocm10.1.0",
+  "gpu": "AMD Radeon RX 9060 XT",
+  "n": 500000,
+  "dim": 768,
+  "k": 50000,
+  "threshold": 0.95
+ },
+ "rows": [
+  {
+   "method": "brute fp16",
+   "seconds": 1.3239201370015508,
+   "same_as_fp32": 0.998324,
+   "comparisons": 19711303,
+   "pairs": 6026,
+   "planted_missed": 0,
+   "planted": 6026
+  },
+  {
+   "method": "graph L=8",
+   "seconds": 0.338364825998724,
+   "same_as_fp32": 0.917456,
+   "comparisons": 19709777,
+   "pairs": 6026,
+   "planted_missed": 0,
+   "planted": 6026
+  },
+  {
+   "method": "graph L=16",
+   "seconds": 0.38123919799909345,
+   "same_as_fp32": 0.926218,
+   "comparisons": 19709570,
+   "pairs": 6026,
+   "planted_missed": 0,
+   "planted": 6026
+  },
+  {
+   "method": "graph L=32",
+   "seconds": 0.4894747619982809,
+   "same_as_fp32": 0.936268,
+   "comparisons": 19709449,
+   "pairs": 6026,
+   "planted_missed": 0,
+   "planted": 6026
+  },
+  {
+   "method": "graph L=64",
+   "seconds": 0.7244514430021809,
+   "same_as_fp32": 0.947338,
+   "comparisons": 19712046,
+   "pairs": 6026,
+   "planted_missed": 0,
+   "planted": 6026
+  }
+ ]
+}

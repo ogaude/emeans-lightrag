@@ -1,0 +1,5 @@
+brute fp16    1.324 s  same 3 clusters as fp32 0.9983  comparisons 19,711,303  pairs 6026  planted missed 0 of 6026
+graph L=8     0.338 s  same 3 clusters as fp32 0.9175  comparisons 19,709,777  pairs 6026  planted missed 0 of 6026
+graph L=16    0.381 s  same 3 clusters as fp32 0.9262  comparisons 19,709,570  pairs 6026  planted missed 0 of 6026
+graph L=32    0.489 s  same 3 clusters as fp32 0.9363  comparisons 19,709,449  pairs 6026  planted missed 0 of 6026
+graph L=64    0.724 s  same 3 clusters as fp32 0.9473  comparisons 19,712,046  pairs 6026  planted missed 0 of 6026
