@@ -1,0 +1,5 @@
+n       1  lightrag     0.003 ms  core     0.008 ms  max diff 0.0e+00  zero row kept True
+n      50  lightrag     0.026 ms  core     0.042 ms  max diff 1.5e-08  zero row kept True
+n   10000  lightrag     6.501 ms  core     9.843 ms  max diff 2.2e-08  zero row kept True
+n  200000  lightrag   233.312 ms  core   240.230 ms  max diff 3.0e-08  zero row kept True
+n  500000  lightrag   585.790 ms  core   579.302 ms  max diff 3.0e-08  zero row kept True
