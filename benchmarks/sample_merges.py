@@ -8,7 +8,7 @@ Descriptions come from the graph so the merge can be judged without opening it.
         --plan benchmarks/out/plan_mix.json --n 100 --out benchmarks/results/merge_sample.csv
 
 Fill the ``label`` column with ``1`` (same real-world thing: merge is correct),
-``0`` (different things) or ``?`` (cannot tell). ``precision.py`` reads it back.
+``0`` (different things) or ``?`` (cannot tell).
 """
 
 from __future__ import annotations

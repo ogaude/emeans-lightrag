@@ -1,5 +1,9 @@
 """The streamed blocked search (``blocked_pairs(all_pairs=False)``) against ``emeans_core.connected_pairs``.
 
+Up to commit fe81281 the streamed search was this package's own scan; since then it is a
+wrapper around ``connected_pairs``, so a run at the current commit compares the wrapper with
+a direct call. The ``*_core025`` result compared the scan (run from fe81281) with 0.2.5.
+
 Same rows (shuffled, so planted copies are not next to their sources), same clustering
 (GPU, bf16, training labels, ``k = n / 10``, 3 epochs), threshold 0.95, 2 neighbor clusters,
 pairs listed for groups of at most ``max_group_size`` rows. Both sides start from the
@@ -29,7 +33,7 @@ from emeans_lightrag.entity_dedup import DedupConfig, blocked_pairs
 
 
 def core_listed(groups: emeans_core.PairGroups, max_group_size: int) -> set[tuple[int, int]]:
-    """The pairs ``_listed_pairs`` lists, from a ``PairGroups``: every pair of the small groups,
+    """The pairs the streamed search lists, from a ``PairGroups``: every pair of the small groups,
     each paired row's best pair in the larger ones."""
     listed = {(int(i), int(j)) for i, j in zip(groups.pairs[0], groups.pairs[1], strict=True)}
     paired = np.flatnonzero(groups.partner >= 0)

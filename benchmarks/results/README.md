@@ -3,8 +3,9 @@
 Every run behind a number in the top-level README and the upstream design note
 is kept here. Not recorded as a run: the GGUF file size (read from disk) and
 the epoch counts of the first runs (`blocking_rx9060xt.json`, and 5 epochs for
-`recall_mix_names*.json`, the code default when they were committed:
-520e7d0 and 15e2fcc, before 6cca078). Older runs stay for history; the README
+`recall_mix_names.json` and `recall_mix_names_gemma.json`, the code default when
+they were committed: cb66836 and a46c77c, before 651ef92; `blocking_rx9060xt.json` came with
+93bd0be). Older runs stay for history; the README
 cites the current ones.
 
 | file | what | script |
@@ -18,8 +19,8 @@ cites the current ones.
 | `profile_500k_v6_{highest,high}.{json,log}` | same, at commit b9a59ac, after the padding fix | `profile_blocking.py --precision` |
 | `profile_500k_v7_core.{json,log}` | same, on emeans-core 0.2.0 (neighbor-cluster choice and pair similarities) | `profile_blocking.py` |
 | `profile_500k_v8_train_labels.{json,log}` | same, on emeans-core 0.2.4 with GPU labels from the last training pass (`fit(labels="train")`) | `profile_blocking.py` |
-| `profile_500k_v9_single_normalize.{json,log}` | same, rows normalised once (`emeans_core.l2_normalize`), not again inside `cluster()` | `profile_blocking.py` |
-| `profile_500k_v10_cluster_lists.{json,log}` | same, cluster lists built by a per-row dedup and a stable sort instead of `np.unique` over (cluster, row) keys (same lists) | `profile_blocking.py` |
+| `profile_500k_v9_single_normalize.{json,log}` | same (emeans-core 0.2.4), rows normalised once (`emeans_core.l2_normalize`), not again inside `cluster()` | `profile_blocking.py` |
+| `profile_500k_v10_cluster_lists.{json,log}` | same (emeans-core 0.2.4), cluster lists built by a per-row dedup and a stable sort instead of `np.unique` over (cluster, row) keys (same lists) | `profile_blocking.py` |
 | `probe_graph_500k_gpu.{json,log}` | neighbor-cluster choice at 500k: brute force over all centroids (float16, emeans-core) against a search limited to the home cluster's L nearest centroids (prototype, torch); time, agreement with float32, planted pairs missed | `probe_graph.py` |
 | `probe_graph_real_names.{json,log}` | same comparison on the real entity names (bge-m3 and embeddinggemma-2, 7 633 rows, 3 seeds): true pairs found against exhaustive search, and the share of rows a triangle-inequality bound certifies | `probe_graph_real.py` (embeddings from the local `benchmarks/out/` caches) |
 | `probe_graph_real_names_more_neighbors.{json,log}` | same, with 1 and 2 more neighbor clusters for brute fp16 and the graph search (widths 8, 16, 32) | `probe_graph_real.py --widths 8 16 32 --extra-neighbors 1 2` |
@@ -54,7 +55,7 @@ cites the current ones.
 | `blocking_cpu_faiss_emeans.{json,log}` | CPU blocking with `faiss.contrib.e_means` (the library the upstream port uses) | `bench_blocking.py` |
 | `merge_sample_mix.csv`, `merge_sample_mix_gemma.csv` | 100 labelled merges per model | `sample_merges.py` |
 | `rerank_qa_mix.json` | reranker QA, 45 questions, answers and scores | `eval_rerank_qa.py` |
-| `plans/plan_mix_*.json.gz` | dedup plans on the real graph: stored vectors (`plan_mix_<t>`), bge-m3 names (`plan_mix_names_<t>`), embeddinggemma-2 names (`plan_mix_gemma_<t>`); 5 epochs, except `*_3ep` (current defaults; counts in `plans_3ep.log`) | `emeans-lightrag dedup` |
+| `plans/plan_mix_*.json.gz`, `plans_3ep.log` | dedup plans on the real graph: stored vectors (`plan_mix_<t>`), bge-m3 names (`plan_mix_names_<t>`), embeddinggemma-2 names (`plan_mix_gemma_<t>`); 5 epochs, except `*_3ep` (current defaults; counts in `plans_3ep.log`) | `emeans-lightrag dedup` |
 | `logs/llama_chat_mix.log.gz` | chat server log of the ingestion and QA (token counts, 4 096-token cap hits, per-slot speed) | `serve_local.sh chat` |
 | `logs/ingest_mix_part{1,2}.log.gz` | LightRAG ingestion of the 20 documents (part 2 = after the restart with the output cap) | `ingest_ultradomain.py` |
 | `logs/rerank_qa_mix.log.gz` | console log of the reranker QA run | `eval_rerank_qa.py` |

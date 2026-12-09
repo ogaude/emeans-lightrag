@@ -1,5 +1,6 @@
-"""Real-graph blocking recall over seeds: faiss's NumpyEmeans called directly (before emeans-core)
-against ``emeans_core.fit`` (through this package's ``cluster``), and what moved seed 1234.
+"""Real-graph blocking recall over seeds: faiss's NumpyEmeans called directly (as before emeans-core)
+against ``emeans_core.fit`` (through this package's ``cluster``), on the same normalised rows and
+neighbor rule, and what moved seed 1234.
 
 Bge-m3 entity names from the name cache, entity types from the graph, threshold 0.90, the
 defaults (k = n / 10, 3 epochs, the row's own cluster plus its 2 nearest others). Counts the
@@ -35,7 +36,7 @@ def nearest(x: np.ndarray, centroids: np.ndarray, m: int) -> np.ndarray:
 
 
 def visits(x: np.ndarray, labels: np.ndarray, centroids: np.ndarray, rule: str) -> np.ndarray:
-    """Clusters each row is compared in, besides its own: "old" = its 3 nearest, "new" = its 2 nearest others."""
+    """Clusters each row is compared in besides its own: "old" = its 3 nearest, "new" = its 2 nearest others."""
     near = nearest(x, centroids, 3)
     if rule == "old":
         return near

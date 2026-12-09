@@ -5,7 +5,8 @@
 
 - **Entity deduplication.** LightRAG merges entities only when their normalized
   names are equal, so "OpenAI", "Open AI" and "OpenAI Inc" stay three nodes. This
-  tool proposes merge groups from the entity vectors LightRAG already stores,
+  tool proposes merge groups from embeddings of the entity names (or, with
+  `--vectors stored`, the entity vectors LightRAG already stores),
   writes a reviewable plan, and applies it through LightRAG's own
   `amerge_entities`.
 - **Diversity reranker.** `EmeansDiversityReranker` plugs into LightRAG's
@@ -35,7 +36,7 @@ pip install --index-url https://stable.repo.amd.com/rocm/whl-next/ "torch[device
 pip install "emeans-lightrag[gpu]"
 ```
 
-Requires Python >= 3.11 and `lightrag-hku >= 1.4.9` (tested with 1.4.16 and 1.5.8).
+Requires Python >= 3.11 and `lightrag-hku >= 1.4.9` (the test suite passes with 1.4.16 and 1.5.8).
 
 | Backend | When `auto` picks it | Library |
 |---|---|---|
@@ -69,7 +70,7 @@ How it works:
 3. Keep pairs whose exact cosine is `>= --threshold` (default 0.95, measured
    on bge-m3 names; other models need their own, see Performance), never across
    `entity_type` (unless `--cross-type`).
-4. Union-find into groups. The name kept is the one with the most chunk
+4. Group the connected entities (`emeans_core.connected_pairs`). The name kept is the one with the most chunk
    references, then the shortest. Groups larger than `--max-group-size` (10)
    are flagged `needs_review` and not applied. The plan lists every pair of the
    groups it applies; a `needs_review` group lists each member's most similar
@@ -81,12 +82,12 @@ How it works:
    ([pile_memory_cpu_core025.log](benchmarks/results/pile_memory_cpu_core025.log)).
 5. `--apply` calls `rag.amerge_entities(sources, target)` group by group (inside
    LightRAG's admin write gate) and logs one JSON line per group; a rerun skips
-   what is done.
+   the groups already done or skipped.
 
 Why names and not the stored vectors: LightRAG embeds an entity as name +
 description, and the two ends of an extracted relation often get the same
 description. On a real graph (below) 55 % of the pairs above 0.88 had
-identical descriptions, e.g. "Quarks" ~ "Gluons" at 0.975. `--vectors stored`
+identical descriptions (393 of 714, in a 5-epoch plan of 2026-12-02), e.g. "Quarks" ~ "Gluons" at 0.975. `--vectors stored`
 is still available: it needs no embedding model at all (only the dimension,
 read from `vdb_entities.json` or `--embedding-dim` / `EMBEDDING_DIM`).
 
@@ -176,7 +177,7 @@ v4 change is GPU-only).
 | 500 000 | 3.3 / **6.4** | 387 / 514 | ~850 (est.) | 66.0 |
 
 ¹ From v3 (v4 gave 0.63 s, with GPU warm-up at that size). ² From
-[the first benchmark](benchmarks/results/blocking_rx9060xt.json), for the same reason.
+[the first benchmark](benchmarks/results/blocking_rx9060xt.json) (threshold 0.92), for the same reason.
 
 CPU columns use emeans-rocm's CPU path. With `faiss.contrib.e_means` (faiss
 1.16, the library the upstream port uses) the CPU totals were 0.61 / 6.9 / 101 s
@@ -187,7 +188,7 @@ and is slower at 10 000: with `k = n / 10` the
 clustering itself grows about quadratically. The large gain is on the GPU.
 
 Recall was 1.000 at every size, CPU and GPU. Exhaustive CPU above 50 000 is
-extrapolated quadratically from the 50 000 run. Exhaustive GPU at 10 000 is
+extrapolated quadratically from timing the first 50 000 rows of each size. Exhaustive GPU at 10 000 is
 from the first benchmark (later runs include GPU warm-up at that size); the
 GPU total at 10 000 is from v3 for the same reason (v4 gave 0.63 s, warm-up).
 For sklearn's MiniBatchKMeans at equal passes over the data, see the epochs
@@ -215,10 +216,10 @@ stayed 1.000.
 Verification stays float32 even when the process running the tool lets torch
 use TF32 or bf16 for float32 products (`torch.set_float32_matmul_precision`,
 `allow_tf32`, `fp32_precision`): those keep 10 (TF32) or 7 (bf16) mantissa
-bits of each input instead of 23, enough to move a pair across 0.95. The tool
-detects that setting, logs one warning, and recomputes on the CPU every
-similarity the GPU puts at threshold - 0.02 or above; it does not change the
-setting. At 500 000 the verification step took
+bits of each input instead of 23, enough to move a pair across 0.95. Both
+search paths recompute on the CPU every similarity the GPU puts at threshold -
+0.02 or above, and do not change the setting; the search that returns every
+pair (`recall`) also logs one warning. At 500 000 the verification step took
 0.29 s at the default precision and 0.33 s with `high` requested, with the
 same 6 026 pairs ([v6 logs](benchmarks/results/profile_500k_v6_highest.log),
 [high](benchmarks/results/profile_500k_v6_high.log)). The RX 9060 XT ignores
@@ -228,10 +229,11 @@ does); `dedup` streams the same comparisons into groups instead (timed at 500 00
 below, through `emeans_core.connected_pairs`). If the GPU
 verification fails (out of memory, driver error), it warns and is redone on
 the CPU. The vectors are copied to the GPU whole when they take at most a
-quarter of the free GPU memory (or at most 64 MB), otherwise block by block.
+quarter of the free GPU memory (or at most 64 MB), on both paths (`recall`, and
+`dedup` through `connected_pairs`), otherwise block by block.
 
-These tables predate the move to emeans-core. With it, the same profile at
-500 000 takes 6.1 s with the same 6 026 pairs
+These tables predate the move to emeans-core. With it (emeans-core 0.2.0), the
+same profile at 500 000 takes 6.1 s with the same 6 026 pairs
 ([v7](benchmarks/results/profile_500k_v7_core.log)). All of these GPU times,
 v7 included, called the e-means engine directly for the clustering. It now goes
 through `emeans_core.fit` with bf16 training and keeps the labels of the last
@@ -242,12 +244,12 @@ seeds). With 2 neighbor clusters (the default) the blocked search found every
 planted pair at or above 0.95 either way; with none, the training labels missed
 499 of 18 078 against 36 at 500 000
 ([train_labels_500k_gpu_core025.log](benchmarks/results/train_labels_500k_gpu_core025.log),
-[200 000](benchmarks/results/train_labels_200k_gpu.log)). The whole profile at
-500 000 takes 5.9 s again, with the same 6 026 pairs
+[200 000](benchmarks/results/train_labels_200k_gpu.log)). On emeans-core 0.2.4 the
+whole profile at 500 000 takes 5.9 s, with the same 6 026 pairs
 ([v8](benchmarks/results/profile_500k_v8_train_labels.log)), and 5.6 s since the
 rows are normalised once instead of a second time inside the clustering
 ([v9](benchmarks/results/profile_500k_v9_single_normalize.log)), and 5.0 s with
-the per-cluster row lists built 3.6 times faster (0.20 s against 0.71 s)
+the per-cluster row lists built 3.6 times faster (both also on 0.2.4) (0.20 s against 0.71 s)
 ([v10](benchmarks/results/profile_500k_v10_cluster_lists.log)), still 5.0 s on
 emeans-core 0.2.5, whose neighbor-cluster lookup on ROCm ranks by float64
 products at float16 cost (1.31 s)
@@ -266,14 +268,14 @@ against 2.45 s and 500 MB on the CPU, 0.73 s against 1.25 s on the GPU
 compared in its own cluster and the nearest clusters other than it, as
 `connected_pairs` picks them; with training labels and 2 neighbor clusters no
 planted pair was missed (0 of 18 078,
-[train_labels_500k_gpu_core025.log](benchmarks/results/train_labels_500k_gpu_core025.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000
-([core_fit_50k_cpu.log](benchmarks/results/core_fit_50k_cpu.log)).
+[train_labels_500k_gpu_core025.log](benchmarks/results/train_labels_500k_gpu_core025.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000,
+on emeans-core 0.2.0 ([core_fit_50k_cpu.log](benchmarks/results/core_fit_50k_cpu.log)).
 
 The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in
 [the first run](benchmarks/results/blocking_rx9060xt.json), which used threshold
 0.92 and did not record its epoch count, so it is not a like-for-like
-comparison. On the real graph, 50 entities per cluster miss 1.3 % of the
-duplicate pairs (recall 0.987, below).
+comparison. On the real graph, 50 entities per cluster miss 1.9 % of the
+duplicate pairs (recall 0.981, below).
 
 Where the GPU stops mattering, honestly:
 
@@ -297,7 +299,10 @@ needs few passes over the data. [bench_epochs.py](benchmarks/bench_epochs.py)
 clusters with the dedup defaults (`k = n / 10`, spherical) and reports cluster
 tightness (mean cosine between each vector and its centroid, higher is better)
 and blocking recall with 0 neighbor clusters (only pairs that land in the
-*same* cluster count; the most sensitive measure). Same GPU and host as above;
+*same* cluster count; the most sensitive measure). Recorded on 2026-12-02,
+before emeans-core (e-means called directly); the real-name recall here is over
+the 277 true pairs touching a 2 000-row sample, across entity types, not the 316
+of the recall section below. Same GPU and host as above;
 clustering time only, warm
 ([epochs_rx9060xt.json](benchmarks/results/epochs_rx9060xt.json)).
 
@@ -353,17 +358,18 @@ clusters), on the CPU with emeans-core 0.2.5
 
 Small clusters plus 2 neighbors give the best recall at the lowest cost (2 of
 316 pairs missed), hence the default `cluster_size=10`. The same sweep recorded
-on 2026-12-02, before the move to emeans-core (`faiss.contrib.e_means` directly,
-the row's 3 nearest clusters instead of its own plus the 2 nearest others), gave
-0.997 (1 missed) for that setting
+on 2026-12-02, before the move to emeans-core (`faiss.contrib.e_means` called
+directly; a row compared in its own cluster plus its 3 nearest, instead of its
+own plus the 2 nearest others), gave 0.997 (1 missed) for that setting
 ([recall_mix_names_3ep.json](benchmarks/results/recall_mix_names_3ep.json)),
 and all 316 with 5 epochs ([recall_mix_names.json](benchmarks/results/recall_mix_names.json)).
-The difference is the seed's, not the move's: the last bits of the normalised
-rows changed (core's `l2_normalize` against a plain division), which moved where
-e-means ends from seed 1234, while the neighbor rule and the label kind changed
-nothing. Over seeds 1 to 20 both versions miss about one pair: 1.25 on average
-with emeans-core against 1.30 with faiss's e-means called directly, 0 to 3 each,
-equal on 19 of 20 seeds
+What moved the default seed: at seed 1234, faiss's e-means misses 1 pair on rows
+normalised by a plain division and 2 on rows from core's `l2_normalize` (they
+differ in the last bits), with either neighbor rule and either label kind; the
+normalisation was compared at that seed only. Over seeds 1 to 20 the misses range
+from 0 to 3: on the same `l2_normalize` rows and neighbor rule, `emeans_core.fit`
+(whose CPU engine is the same faiss e-means) misses 1.25 on average against 1.30
+for faiss's e-means called directly, equal on 19 of 20 seeds
 ([recall_seeds_core025.log](benchmarks/results/recall_seeds_core025.log)).
 With a second embedding model (embeddinggemma-2, section 2) the defaults found
 all 444 pairs at its working threshold 0.97
@@ -393,7 +399,7 @@ the CPU (median of 3, [dry_run_timing_core025.log](benchmarks/results/dry_run_ti
 | | |
 |---|---|
 | Corpus | [UltraDomain](https://huggingface.co/datasets/TommyChien/UltraDomain) `mix.jsonl`, first 20 unique documents (`ud-mix-000` to `019`), 161 chunks |
-| LightRAG | lightrag-hku 1.5.8, file storages (JSON KV, NanoVectorDB, NetworkX); chunks of 1 200 tokens, overlap 100; `llm_model_max_async=4`, `max_parallel_insert=2`; LLM response cache on for ingestion, off for QA |
+| LightRAG | lightrag-hku 1.5.8 (installed in the run environment; not logged by the runs), file storages (JSON KV, NanoVectorDB, NetworkX); chunks of 1 200 tokens, overlap 100; `llm_model_max_async=4`, `max_parallel_insert=2`; LLM response cache on for ingestion, off for QA |
 | Extraction / answer / judge LLM | Qwen3.5-9B, GGUF `Q8_0` (9.8 GB) |
 | Embedding model | bge-m3, GGUF `f16`, 1 024-d, CLS pooling, used for chunks, entities, entity names and the reranker |
 | GPU | AMD Radeon RX 9060 XT 16 GB (gfx1200), all layers offloaded |
@@ -412,8 +418,8 @@ Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain
 
 The graph has **7 633 entities**. Merges proposed with name vectors, the
 defaults, emeans-core 0.2.5 ([plans/plan_mix_names_*_core025.json.gz](benchmarks/results/plans/),
-[plans_core025.log](benchmarks/results/plans_core025.log); the 2026-12-02 plans,
-before emeans-core, proposed 418 and 286 at 0.88 and 0.90,
+[plans_core025.log](benchmarks/results/plans_core025.log); the 3-epoch plans of
+2026-12-02, before emeans-core, proposed 418 and 286 at 0.88 and 0.90,
 [plans_3ep.log](benchmarks/results/plans_3ep.log)):
 
 | threshold | merges proposed |
@@ -456,7 +462,7 @@ section), so calibrate the threshold on a sample of your own.
 To see which of these conclusions depend on bge-m3, the entity names of the
 same graph were embedded with **embeddinggemma-2** (GGUF `Q8_0`, 768-d, the
 model's `task: sentence similarity | query: ` prompt, same Unsloth
-`llama-server` build, `-ngl 99 -c 8192 -b 8192 -ub 8192 --embedding`; served by
+`llama-server` build (the script's default; not logged), `-ngl 99 -c 8192 -b 8192 -ub 8192 --embedding`; served by
 `benchmarks/serve_local.sh embed2`, factory `local_llm:make_gemma_embedding_func`,
 passed with `--name-embedding-func`). Nothing had to be re-ingested.
 
@@ -468,19 +474,20 @@ above; the samples are stratified by similarity, so the rows above a
 threshold are an approximation of the plan at that threshold;
 [merge_sample_mix_gemma.csv](benchmarks/results/merge_sample_mix_gemma.csv)):
 
-| model | threshold | merges proposed (2026-12-02 plans) | sample correct (excl. `?`) |
+| model | threshold | merges proposed (5-epoch plans of 2026-12-02) | sample correct (excl. `?`) |
 |---|---:|---:|---:|
-| bge-m3 | 0.88 | 418 | 62/86 (72 %) |
+| bge-m3 | 0.88 | 420 | 62/86 (72 %) |
 | bge-m3 | 0.92 | 186 | 48/55 (87 %) |
 | bge-m3 | 0.95 | 88 | 31/34 (91 %) |
-| embeddinggemma-2 | 0.97 | 386 | 65/84 (77 %) |
+| embeddinggemma-2 | 0.97 | 388 | 65/84 (77 %) |
 | embeddinggemma-2 | 0.98 | 240 | 52/58 (90 %) |
 | embeddinggemma-2 | 0.985 | 178 | 40/42 (95 %) |
 | embeddinggemma-2 | 0.99 | 119 | 28/29 (97 %) |
 
-The samples and counts are from the plans of 2026-12-02, before emeans-core. On
-emeans-core 0.2.5 the same settings propose 416 merges (bge-m3 0.88) and 388
-(embeddinggemma-2 0.97), and the same counts at the other thresholds
+The samples and counts are from the 5-epoch plans of 2026-12-02, before
+emeans-core. On emeans-core 0.2.5 (3 epochs) the same thresholds propose 416
+merges (bge-m3 0.88) and 388 (embeddinggemma-2 0.97), and the same counts at the
+other thresholds
 ([plans_core025.log](benchmarks/results/plans_core025.log)); the samples were not
 labelled again.
 
@@ -488,7 +495,7 @@ Only 55-67 % of the bge-m3 merges (same source into the same target) are also
 proposed by embeddinggemma (bge-m3 0.88/0.92/0.95 against embeddinggemma
 0.97/0.98/0.985; 57-69 % counting any two names that share a group;
 [merge_overlap_mix_core025.log](benchmarks/results/merge_overlap_mix_core025.log),
-54-67 % in the 2026-12-02 plans, [merge_overlap_mix.log](benchmarks/results/merge_overlap_mix.log)). At a comparable number of merges
+54-67 % in the 3-epoch plans of 2026-12-02, [merge_overlap_mix.log](benchmarks/results/merge_overlap_mix.log)). At a comparable number of merges
 embeddinggemma was somewhat more precise here, on small samples
 labelled in one pass. The error types are the same with both: numbered or ordinal siblings
 (Humphrey (V)/(VI), Tom Baker 1930s/1960s pitcher, Antenucci15a/e) and
@@ -498,7 +505,7 @@ albums).
 What carries over to other models, and what does not:
 
 - **Carries over:** compare names rather than stored vectors; blocking with
-  small clusters and 2 neighbors kept recall at 0.997-1.000 (measured at
+  small clusters and 2 neighbors kept recall at 0.994-1.000 (measured at
   0.90 for bge-m3 and 0.97 for embeddinggemma-2);
   names alone cannot separate numbered siblings, so pairs near the threshold
   need review (or a check of their descriptions).

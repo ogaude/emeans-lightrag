@@ -79,7 +79,7 @@ counts = await apply_plan(rag, plan, "dedup_log.jsonl")
 The threshold belongs to the embedding model. On one measured graph (20
 UltraDomain documents extracted by Qwen3.5-9B Q8_0; setup in the emeans-lightrag
 README, "Model-dependent results"), 0.95 on bge-m3 entity names gave 91 %
-(31/34) correct merges in a labelled sample, while another model
+(31/34) correct merges in a labelled sample (from the 5-epoch plans of 2026-12-02), while another model
 (embeddinggemma-2) needed 0.98 for about the same precision (90 %, 52/58),
 because it scores any two names higher. Before applying with a new model, label a sample of the
 CSV around the threshold. `min_similarity` per group shows its weakest link.

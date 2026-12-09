@@ -7,7 +7,7 @@ measured against exhaustive search on a 2 000-row sample, as the CLI's
 
 Timings are wall-clock for the whole ``cluster()`` call (host->device copy and
 result copy included) and for the whole blocked search (cluster + candidate
-verification on CPU). Each GPU configuration is run once to warm up (Triton
+verification, on the GPU with the gpu backend). Each GPU configuration is run once to warm up (Triton
 compiles kernels on first use) and then timed; the cold time is reported too.
 
     python benchmarks/bench_blocking.py --sizes 2000,10000,50000,200000 --dim 768 --out benchmarks/out/blocking.json

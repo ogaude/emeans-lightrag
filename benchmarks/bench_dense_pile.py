@@ -1,5 +1,8 @@
 """Dense piles: the streamed search of this package against ``emeans_core.connected_pairs``.
 
+Up to commit fe81281 the streamed search was this package's own scan (the ``*_before`` results
+ran from there); since then it is a wrapper around ``connected_pairs`` (``*_switched``).
+
 A pile is ``m`` near-identical rows among ``2 m`` (every pair of the pile is similar, m²/2 pairs),
 64 dimensions, threshold 0.95, 4 clusters, 1 neighbor cluster, pairs listed for groups of at most
 10 rows: the case of ``tests/test_piles.py::test_pile_memory_is_linear``. Both start from the same

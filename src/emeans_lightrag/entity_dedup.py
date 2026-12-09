@@ -24,13 +24,14 @@ Pipeline:
    most chunk references, then the shortest name, then the first name in sort
    order. Groups larger than ``max_group_size`` are reported with
    ``needs_review`` and not applied: single-linkage chains can join entities
-   that are not similar to each other. Steps 3-4 run in ``emeans_core.connected_pairs``,
-   which keeps groups and per-row bounds instead of every pair, so memory stays
-   linear in the number of entities even for piles of near-identical names; a ``needs_review`` group
-   lists each member's most similar pair rather than every pair.
+   that are not similar to each other. Step 3 and the grouping run in
+   ``emeans_core.connected_pairs``, which keeps groups and per-row bounds instead of
+   every pair, so memory stays linear in the number of entities even for piles of
+   near-identical names; targets and ``needs_review`` are set here. A ``needs_review``
+   group lists each member's most similar pair rather than every pair.
 5. **Apply** (opt-in) group by group with ``rag.amerge_entities``, appending
    one JSON line per group to a log; a rerun with the same log skips the
-   groups already done, so an interrupted run resumes.
+   groups already done or skipped, so an interrupted run resumes.
 
 The plan is read-only. Only :func:`apply_plan` writes, and it writes through
 the public merge API, inside LightRAG's admin write gate.
