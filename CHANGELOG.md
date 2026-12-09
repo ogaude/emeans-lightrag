@@ -23,7 +23,7 @@ First release.
   for review and not applied.
 - `emeans-lightrag recall`: blocking recall against an exhaustive search, to choose the cluster
   size and neighbor count.
-- Python API: `plan_dedup`, `plan_from_vectors`, `apply_plan`, `DedupConfig`, `blocked_pairs`,
+- Python API: `plan_dedup`, `plan_from_vectors`, `apply_plan`, `DedupConfig`,
   `blocking_recall` and the plan types.
 - `EmeansDiversityReranker` for LightRAG's `rerank_model_func`: clusters the retrieved chunks and
   keeps the most relevant chunk per cluster.
