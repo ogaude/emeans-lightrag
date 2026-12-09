@@ -97,8 +97,8 @@ Comparing every entity with every other is quadratic. When
 cluster and its 2 nearest other clusters (`--neighbor-clusters`). Every
 candidate pair is then checked with the exact cosine, so blocking can miss a
 pair but never invents one. `recall` measures what it misses. Without faiss
->= 1.16 the tool compares all pairs: 0.4 s at 10 000 entities, 14 s at 50 000
-on one desktop CPU (768-d vectors), then quadratic.
+>= 1.16 the tool compares all pairs: a whole plan took 0.4 s at 10 000
+entities, 14 s at 50 000 on one desktop CPU (768-d vectors), then quadratic.
 Measurements and the choice of defaults:
 `docs/design/EntityDedupBlocking.md` in the upstream version.
 

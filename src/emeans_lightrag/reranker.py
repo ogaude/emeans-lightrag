@@ -6,10 +6,11 @@ OCR'd several times) many of those chunks say the same thing. This reranker
 clusters the retrieved chunks with e-means and keeps the most relevant chunk
 of each cluster, so the context window holds distinct passages.
 
-Contract (``lightrag.utils._rerank_documents``): LightRAG calls
+Contract (``lightrag.utils.apply_rerank_if_enabled``): LightRAG calls
 ``await rerank(query=..., documents=[str, ...], top_n=int | None)`` and expects
-``[{"index": i, "relevance_score": float}, ...]``. It then **re-sorts by
-``relevance_score``** and drops results below ``min_rerank_score``, so the
+``[{"index": i, "relevance_score": float}, ...]``. It drops results below
+``min_rerank_score`` (and from lightrag-hku 1.5 also **re-sorts by
+``relevance_score``**; results are returned best first either way), so the
 reranker must return a meaningful relevance, not just an order. The hook only
 receives texts, so the chunks are re-embedded with the embedding function the
 caller passes (normally the one LightRAG itself uses); embeddings are cached by

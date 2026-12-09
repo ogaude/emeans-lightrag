@@ -34,7 +34,8 @@ Pipeline:
    groups already done or skipped, so an interrupted run resumes.
 
 The plan is read-only. Only :func:`apply_plan` writes, and it writes through
-the public merge API, inside LightRAG's admin write gate.
+the public merge API (inside LightRAG's admin write gate on lightrag-hku 1.5
+and later).
 """
 
 from __future__ import annotations

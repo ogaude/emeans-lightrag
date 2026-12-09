@@ -81,7 +81,7 @@ How it works:
    at 272 MB in 1.1 s, against 870 MB and 2.1 s when every pair is kept
    ([pile_memory_cpu_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/pile_memory_cpu_core025.log)).
 5. `--apply` calls `rag.amerge_entities(sources, target)` group by group (inside
-   LightRAG's admin write gate) and logs one JSON line per group; a rerun skips
+   LightRAG's admin write gate on lightrag-hku 1.5 and later) and logs one JSON line per group; a rerun skips
    the groups already done or skipped.
 
 Why names and not the stored vectors: LightRAG embeds an entity as name +
@@ -130,8 +130,9 @@ await rag.aquery("...", param=QueryParam(mode="mix", enable_rerank=True))
 - LightRAG passes only texts to the hook, so the chunks are re-embedded (cached
   by text hash, query embedded with `context="query"`).
 - Relevance: cosine(query, chunk) clipped to [0, 1], or the scores of a wrapped
-  reranker (`base_rerank_func=cohere_rerank`, ...). LightRAG re-sorts by that
-  score and applies `min_rerank_score` to it.
+  reranker (`base_rerank_func=cohere_rerank`, ...). LightRAG applies
+  `min_rerank_score` to that score (and from 1.5 re-sorts by it; results come
+  best first either way).
 - Clusters per call: `top_n` when LightRAG passes it, else `n / cluster_size`.
   The best `per_cluster` chunk(s) of each cluster are returned; the rest are
   dropped.
@@ -296,7 +297,8 @@ Where the GPU stops mattering, honestly:
 
 e-means updates centroids with mini-batches and a step-size schedule, so it
 needs few passes over the data. [bench_epochs.py](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/bench_epochs.py)
-clusters with the dedup defaults (`k = n / 10`, spherical) and reports cluster
+clusters with the dedup defaults (`k = n / 10`, spherical; threshold 0.90 on the
+real names, 0.92 on the synthetic sets, recall on a 2 000-row sample) and reports cluster
 tightness (mean cosine between each vector and its centroid, higher is better)
 and blocking recall with 0 neighbor clusters (only pairs that land in the
 *same* cluster count; the most sensitive measure). Recorded on 2026-12-02,
