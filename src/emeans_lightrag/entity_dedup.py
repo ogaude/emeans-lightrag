@@ -378,10 +378,16 @@ def _cluster_lists(labels: np.ndarray, probes: np.ndarray, k: int) -> tuple[list
     order = np.argsort(labels, kind="stable")
     bounds = np.searchsorted(labels[order], np.arange(k + 1))
     home = [order[bounds[c] : bounds[c + 1]] for c in range(k)]
-    # Row i "visits" cluster c: unique (cluster, row) keys sorted by cluster, then split.
+    # Row i "visits" cluster c: each row's clusters once, then a stable sort by cluster, which keeps
+    # the rows of a cluster in increasing order (as a sort of (cluster, row) keys would, 5x faster).
     cand = np.concatenate([labels.reshape(-1, 1), probes], axis=1).astype(np.int64)
-    keys = np.unique(cand.ravel() * n + np.repeat(np.arange(n, dtype=np.int64), cand.shape[1]))
-    key_cluster, key_row = keys // n, keys % n
+    cand.sort(axis=1)
+    first = np.ones(cand.shape, dtype=bool)
+    first[:, 1:] = cand[:, 1:] != cand[:, :-1]
+    rows = np.broadcast_to(np.arange(n, dtype=np.int64)[:, None], cand.shape)[first]
+    clusters = cand[first]
+    by_cluster = np.argsort(clusters, kind="stable")
+    key_cluster, key_row = clusters[by_cluster], rows[by_cluster]
     vb = np.searchsorted(key_cluster, np.arange(k + 1))
     visitors = [key_row[vb[c] : vb[c + 1]] for c in range(k)]
     return home, visitors

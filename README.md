@@ -241,7 +241,9 @@ either way; with none, the training labels missed 511 of 18 078 against 40
 500 000 takes 5.9 s again, with the same 6 026 pairs
 ([v8](benchmarks/results/profile_500k_v8_train_labels.log)), and 5.6 s since the
 rows are normalised once instead of a second time inside the clustering
-([v9](benchmarks/results/profile_500k_v9_single_normalize.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000
+([v9](benchmarks/results/profile_500k_v9_single_normalize.log)), and 5.0 s with
+the per-cluster row lists built 3.5 times faster (0.20 s against 0.71 s)
+([v10](benchmarks/results/profile_500k_v10_cluster_lists.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000
 ([core_fit_50k_cpu.log](benchmarks/results/core_fit_50k_cpu.log)).
 
 The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in
