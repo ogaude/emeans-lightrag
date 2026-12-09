@@ -27,12 +27,13 @@ from emeans_lightrag._backend import cluster, gpu_available
 from emeans_lightrag.entity_dedup import DedupConfig, blocked_pairs, blocking_recall
 
 
-def make_data(n: int, d: int, seed: int = 0, dup_rate: float = 0.02) -> np.ndarray:
+def make_data(n: int, d: int, seed: int = 0, dup_rate: float = 0.02, planted: bool = False):
     """Topic mixture with realistic similarity levels.
 
     Rows of one topic have cosine ~0.5 with each other (entity embeddings of a
     domain are not orthogonal); planted duplicates have cosine spread over
     ~0.90-0.995, so some fall below a 0.92 threshold, as real variants do.
+    With ``planted`` it also returns the ``(source, copy)`` row pairs it planted.
     """
     rng = np.random.default_rng(seed)
     n_topics = max(2, n // 40)
@@ -49,6 +50,8 @@ def make_data(n: int, d: int, seed: int = 0, dup_rate: float = 0.02) -> np.ndarr
     dupes = x[dup_src] + ratio * rng.normal(size=(n_dup, d)).astype(np.float32) / np.sqrt(d)
     x = np.vstack([x, dupes]).astype(np.float32)
     x /= np.linalg.norm(x, axis=1, keepdims=True)
+    if planted:
+        return x, np.stack([dup_src, np.arange(n_base, n)], axis=1).astype(np.int64)
     return x
 
 

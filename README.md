@@ -230,10 +230,16 @@ These tables predate the move to emeans-core. With it, the same profile at
 500 000 takes 6.1 s with the same 6 026 pairs
 ([v7](benchmarks/results/profile_500k_v7_core.log)). All of these GPU times,
 v7 included, called the e-means engine directly for the clustering. It now goes
-through `emeans_core.fit` with bf16 training, which is slower: 8.8 s against
-3.3 s at 500 000, because it labels the rows in a separate float32 pass (6.1 s)
-([core_fit_500k_gpu.log](benchmarks/results/core_fit_500k_gpu.log)). The whole
-search has not been timed again since. On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000
+through `emeans_core.fit` with bf16 training and keeps the labels of the last
+training pass (`labels="train"`, emeans-core 0.2.2 and later) instead of
+labelling the rows again in float32: 2.6 s against 8.8 s at 500 000, and
+0.56 s against 1.54 s at 200 000 (median of 3 seeds). With 2 neighbor clusters
+(the default) the blocked search found every planted pair at or above 0.95
+either way; with none, the training labels missed 511 of 18 078 against 40
+([train_labels_500k_gpu.log](benchmarks/results/train_labels_500k_gpu.log),
+[200 000](benchmarks/results/train_labels_200k_gpu.log)). The whole profile at
+500 000 takes 5.9 s again, with the same 6 026 pairs
+([v8](benchmarks/results/profile_500k_v8_train_labels.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000
 ([core_fit_50k_cpu.log](benchmarks/results/core_fit_50k_cpu.log)).
 
 The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in

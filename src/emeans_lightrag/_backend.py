@@ -8,7 +8,7 @@ exact clustering quality matters only through the recall that
 
 Importing this module imports neither torch nor faiss.
 
-- ``"gpu"``: ``emeans_core.fit`` on the GPU torch sees, trained in bf16.
+- ``"gpu"``: ``emeans_core.fit`` on the GPU torch sees, trained in bf16, labels from the last training pass.
 - ``"cpu"``: ``emeans_core.fit`` on the CPU.
 - ``"auto"``: ``"gpu"`` when a GPU is visible, else ``"cpu"``.
 - ``"sklearn"`` (``MiniBatchKMeans``): benchmark baseline, never picked by ``"auto"``.
@@ -58,9 +58,18 @@ def _run_gpu(x: np.ndarray, k: int, seed: int, nepochs: int) -> ClusterResult:
     if not gpu_available():
         raise BackendUnavailable("torch with a visible GPU is required for the gpu backend")
     t0 = time.perf_counter()
-    # bf16 training: much faster than fp32, and candidate pairs are verified in float32 afterwards.
+    # bf16 training and the labels of its last pass: much faster than fp32 training or a second
+    # fp32 labelling pass, and candidate pairs are verified in float32 afterwards.
     out = emeans_core.fit(
-        x, k, spherical=True, device="gpu", precision="bf16", init="sample", nepochs=nepochs, seed=seed
+        x,
+        k,
+        spherical=True,
+        device="gpu",
+        precision="bf16",
+        init="sample",
+        nepochs=nepochs,
+        seed=seed,
+        labels="train",
     )
     return ClusterResult(
         labels=out.labels,
@@ -70,6 +79,7 @@ def _run_gpu(x: np.ndarray, k: int, seed: int, nepochs: int) -> ClusterResult:
             "library": out.info["engine"],
             "assignment_backend": out.info["assignment_backend"],
             "device": out.info["device_name"],
+            "labels": out.info["labels"],
         },
         seconds=time.perf_counter() - t0,
     )

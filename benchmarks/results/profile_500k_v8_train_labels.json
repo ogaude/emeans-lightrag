@@ -1,0 +1,13 @@
+{
+ "n": 500000,
+ "k": 50000,
+ "precision": "highest",
+ "stages": {
+  "normalize": 0.5207539240000187,
+  "cluster": 3.168818641999678,
+  "nearest_centroids": 1.3070686729988665,
+  "cluster_lists": 0.6163976659991022,
+  "verify_blocks": 0.2864658500002406
+ },
+ "pairs": 6026
+}
