@@ -79,7 +79,7 @@ How it works:
    stays linear in the number of entities: with 8 000 near-identical names
    among 40 000 (synthetic 64-d vectors, CPU, 1.1 M pairs), the process peaks
    at 272 MB in 1.1 s, against 870 MB and 2.1 s when every pair is kept
-   ([pile_memory_cpu_core025.log](benchmarks/results/pile_memory_cpu_core025.log)).
+   ([pile_memory_cpu_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/pile_memory_cpu_core025.log)).
 5. `--apply` calls `rag.amerge_entities(sources, target)` group by group (inside
    LightRAG's admin write gate) and logs one JSON line per group; a rerun skips
    the groups already done or skipped.
@@ -114,7 +114,7 @@ await apply_plan(rag, plan, "dedup_log.jsonl")
 
 Operator guide (threshold, safety, limits), as prepared for upstream; its
 banner lists where this package differs:
-[docs/README_ENTITY_DEDUP.md](docs/README_ENTITY_DEDUP.md).
+[docs/README_ENTITY_DEDUP.md](https://github.com/ogaude/emeans-lightrag/blob/main/docs/README_ENTITY_DEDUP.md).
 
 ## Diversity reranker
 
@@ -141,7 +141,7 @@ await rag.aquery("...", param=QueryParam(mode="mix", enable_rerank=True))
 **Measured result: it did not help in our test** (see Performance, section 2,
 which depends on the models used). Treat it as an experiment, not a default.
 
-See [examples/](examples/).
+See [examples/](https://github.com/ogaude/emeans-lightrag/tree/main/examples/).
 
 ## Performance
 
@@ -165,8 +165,8 @@ near-duplicates with cosine 0.90-0.995. Wall-clock seconds, warm, on an AMD
 RX 9060 XT (gfx1200, ROCm 10.1, torch 2.14, emeans-rocm 0.2.11, Triton
 assignment) and its host CPU. "total" = clustering + choosing neighbor clusters
 + exact verification of the candidate pairs. Recall against exhaustive search
-on 2 000 sampled rows. GPU columns: [v4](benchmarks/results/blocking_rx9060xt_v4_fp16probe.json);
-CPU columns: [v3](benchmarks/results/blocking_rx9060xt_v3_batched.json) (the
+on 2 000 sampled rows. GPU columns: [v4](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/blocking_rx9060xt_v4_fp16probe.json);
+CPU columns: [v3](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/blocking_rx9060xt_v3_batched.json) (the
 v4 change is GPU-only).
 
 | entities | e-means GPU cluster / total | e-means CPU cluster / total | exhaustive CPU | exhaustive GPU |
@@ -177,12 +177,12 @@ v4 change is GPU-only).
 | 500 000 | 3.3 / **6.4** | 387 / 514 | ~850 (est.) | 66.0 |
 
 ¹ From v3 (v4 gave 0.63 s, with GPU warm-up at that size). ² From
-[the first benchmark](benchmarks/results/blocking_rx9060xt.json) (threshold 0.92), for the same reason.
+[the first benchmark](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/blocking_rx9060xt.json) (threshold 0.92), for the same reason.
 
 CPU columns use emeans-rocm's CPU path. With `faiss.contrib.e_means` (faiss
 1.16, the library the upstream port uses) the CPU totals were 0.61 / 6.9 / 101 s
 at 10 000 / 50 000 / 200 000 against 0.39 / 8.4 / ~135 s exhaustive
-([blocking_cpu_faiss_emeans.json](benchmarks/results/blocking_cpu_faiss_emeans.json)).
+([blocking_cpu_faiss_emeans.json](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/blocking_cpu_faiss_emeans.json)).
 On a CPU, blocking beats all pairs by only 1.2-1.7x from 50 000 entities on,
 and is slower at 10 000: with `k = n / 10` the
 clustering itself grows about quadratically. The large gain is on the GPU.
@@ -195,7 +195,7 @@ For sklearn's MiniBatchKMeans at equal passes over the data, see the epochs
 table below.
 
 How the GPU total at 500 000 went from 18.1 s to 6.4 s, each step recorded in
-[benchmarks/results/](benchmarks/results/README.md):
+[benchmarks/results/](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/README.md):
 
 | version | change | GPU total at 200k / 500k |
 |---|---|---:|
@@ -203,12 +203,12 @@ How the GPU total at 500 000 went from 18.1 s to 6.4 s, each step recorded in
 | v3 | clusters sorted by size, padded and verified with one batched product per group | 2.5 / 12.4 s |
 | v4 | nearest neighbor clusters scored in float16 (argmax, not topk); verification stays float32 | **1.66 / 6.4 s** |
 
-Profile of v4 at 500 000 ([profile_500k_v4.log](benchmarks/results/profile_500k_v4.log)):
+Profile of v4 at 500 000 ([profile_500k_v4.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/profile_500k_v4.log)):
 e-means clustering 3.3 s (51 %), choosing neighbor clusters 1.6 s (25 %),
 building the per-cluster lists 0.6 s, normalizing 0.6 s, exact verification
 of 19.3 M candidate pairs 0.3 s. Choosing neighbors in float16 picks the same
 nearest cluster for every row and the same 3 nearest for 99.95 % of rows
-(near-ties), [probe_variants_500k.log](benchmarks/results/probe_variants_500k.log)
+(near-ties), [probe_variants_500k.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/probe_variants_500k.log)
 (output only; the inline script that produced it was not kept);
 it only decides which pairs are checked, so recall is the measure, and it
 stayed 1.000.
@@ -221,8 +221,8 @@ search paths recompute on the CPU every similarity the GPU puts at threshold -
 0.02 or above, and do not change the setting; the search that returns every
 pair (`recall`) also logs one warning. At 500 000 the verification step took
 0.29 s at the default precision and 0.33 s with `high` requested, with the
-same 6 026 pairs ([v6 logs](benchmarks/results/profile_500k_v6_highest.log),
-[high](benchmarks/results/profile_500k_v6_high.log)). The RX 9060 XT ignores
+same 6 026 pairs ([v6 logs](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/profile_500k_v6_highest.log),
+[high](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/profile_500k_v6_high.log)). The RX 9060 XT ignores
 the TF32 request, so this measures the extra check only. The GPU times in this
 section use the search that returns every pair (`blocked_pairs`, as `recall`
 does); `dedup` streams the same comparisons into groups instead (timed at 500 000
@@ -234,7 +234,7 @@ quarter of the free GPU memory (or at most 64 MB), on both paths (`recall`, and
 
 These tables predate the move to emeans-core. With it (emeans-core 0.2.0), the
 same profile at 500 000 takes 6.1 s with the same 6 026 pairs
-([v7](benchmarks/results/profile_500k_v7_core.log)). All of these GPU times,
+([v7](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/profile_500k_v7_core.log)). All of these GPU times,
 v7 included, called the e-means engine directly for the clustering. It now goes
 through `emeans_core.fit` with bf16 training and keeps the labels of the last
 training pass (`labels="train"`, emeans-core 0.2.2 and later) instead of
@@ -243,36 +243,36 @@ emeans-core 0.2.5, and 0.56 s against 1.54 s at 200 000 on 0.2.4 (median of 3
 seeds). With 2 neighbor clusters (the default) the blocked search found every
 planted pair at or above 0.95 either way; with none, the training labels missed
 499 of 18 078 against 36 at 500 000
-([train_labels_500k_gpu_core025.log](benchmarks/results/train_labels_500k_gpu_core025.log),
-[200 000](benchmarks/results/train_labels_200k_gpu.log)). On emeans-core 0.2.4 the
+([train_labels_500k_gpu_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/train_labels_500k_gpu_core025.log),
+[200 000](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/train_labels_200k_gpu.log)). On emeans-core 0.2.4 the
 whole profile at 500 000 takes 5.9 s, with the same 6 026 pairs
-([v8](benchmarks/results/profile_500k_v8_train_labels.log)), and 5.6 s since the
+([v8](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/profile_500k_v8_train_labels.log)), and 5.6 s since the
 rows are normalised once instead of a second time inside the clustering
-([v9](benchmarks/results/profile_500k_v9_single_normalize.log)), and 5.0 s with
+([v9](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/profile_500k_v9_single_normalize.log)), and 5.0 s with
 the per-cluster row lists built 3.6 times faster (both also on 0.2.4) (0.20 s against 0.71 s)
-([v10](benchmarks/results/profile_500k_v10_cluster_lists.log)), still 5.0 s on
+([v10](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/profile_500k_v10_cluster_lists.log)), still 5.0 s on
 emeans-core 0.2.5, whose neighbor-cluster lookup on ROCm ranks by float64
 products at float16 cost (1.31 s)
-([v11](benchmarks/results/profile_500k_v11_core025.log)). The search that keeps
+([v11](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/profile_500k_v11_core025.log)). The search that keeps
 groups instead of every pair now calls `emeans_core.connected_pairs`: 2.82 s
 against 2.62 s for this package's former scan (commit fe81281), same groups
 and pairs, at 500 000
-([connected_pairs_500k_gpu_core025.log](benchmarks/results/connected_pairs_500k_gpu_core025.log)),
+([connected_pairs_500k_gpu_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/connected_pairs_500k_gpu_core025.log)),
 and on a pile of 9 000 near-identical rows among 18 000 (64-d, 4 clusters,
 1 neighbor cluster, peak memory of the process) 1.19 s and 231 MB
 against 2.45 s and 500 MB on the CPU, 0.73 s against 1.25 s on the GPU
-([CPU](benchmarks/results/dense_pile_cpu_core025_switched.log) against
-[before](benchmarks/results/dense_pile_cpu_core025_before.log),
-[GPU](benchmarks/results/dense_pile_gpu_core025_switched.log) against
-[before](benchmarks/results/dense_pile_gpu_core025_before.log)). A row is
+([CPU](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/dense_pile_cpu_core025_switched.log) against
+[before](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/dense_pile_cpu_core025_before.log),
+[GPU](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/dense_pile_gpu_core025_switched.log) against
+[before](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/dense_pile_gpu_core025_before.log)). A row is
 compared in its own cluster and the nearest clusters other than it, as
 `connected_pairs` picks them; with training labels and 2 neighbor clusters no
 planted pair was missed (0 of 18 078,
-[train_labels_500k_gpu_core025.log](benchmarks/results/train_labels_500k_gpu_core025.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000,
-on emeans-core 0.2.0 ([core_fit_50k_cpu.log](benchmarks/results/core_fit_50k_cpu.log)).
+[train_labels_500k_gpu_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/train_labels_500k_gpu_core025.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000,
+on emeans-core 0.2.0 ([core_fit_50k_cpu.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/core_fit_50k_cpu.log)).
 
 The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in
-[the first run](benchmarks/results/blocking_rx9060xt.json), which used threshold
+[the first run](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/blocking_rx9060xt.json), which used threshold
 0.92 and did not record its epoch count, so it is not a like-for-like
 comparison. On the real graph, 50 entities per cluster miss 1.9 % of the
 duplicate pairs (recall 0.981, below).
@@ -295,7 +295,7 @@ Where the GPU stops mattering, honestly:
 #### e-means epochs vs k-means iterations
 
 e-means updates centroids with mini-batches and a step-size schedule, so it
-needs few passes over the data. [bench_epochs.py](benchmarks/bench_epochs.py)
+needs few passes over the data. [bench_epochs.py](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/bench_epochs.py)
 clusters with the dedup defaults (`k = n / 10`, spherical) and reports cluster
 tightness (mean cosine between each vector and its centroid, higher is better)
 and blocking recall with 0 neighbor clusters (only pairs that land in the
@@ -304,7 +304,7 @@ before emeans-core (e-means called directly); the real-name recall here is over
 the 277 true pairs touching a 2 000-row sample, across entity types, not the 316
 of the recall section below. Same GPU and host as above;
 clustering time only, warm
-([epochs_rx9060xt.json](benchmarks/results/epochs_rx9060xt.json)).
+([epochs_rx9060xt.json](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/epochs_rx9060xt.json)).
 
 | data | method | steps | time | tightness | same-cluster recall |
 |---|---|---:|---:|---:|---:|
@@ -347,7 +347,7 @@ describes the blocking, not the embedding model; another model would move the
 figures slightly, not the conclusion. 7 633 entity names from the corpus in
 section 2, threshold 0.90, 316 true pairs, the defaults (3 epochs, 2 neighbor
 clusters), on the CPU with emeans-core 0.2.5
-([recall_mix_names_core025.log](benchmarks/results/recall_mix_names_core025.log)):
+([recall_mix_names_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/recall_mix_names_core025.log)):
 
 | entities per cluster | neighbor clusters | recall | comparisons vs exhaustive |
 |---:|---:|---:|---:|
@@ -361,8 +361,8 @@ Small clusters plus 2 neighbors give the best recall at the lowest cost (2 of
 on 2026-12-02, before the move to emeans-core (`faiss.contrib.e_means` called
 directly; a row compared in its own cluster plus its 3 nearest, instead of its
 own plus the 2 nearest others), gave 0.997 (1 missed) for that setting
-([recall_mix_names_3ep.json](benchmarks/results/recall_mix_names_3ep.json)),
-and all 316 with 5 epochs ([recall_mix_names.json](benchmarks/results/recall_mix_names.json)).
+([recall_mix_names_3ep.json](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/recall_mix_names_3ep.json)),
+and all 316 with 5 epochs ([recall_mix_names.json](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/recall_mix_names.json)).
 What moved the default seed: at seed 1234, faiss's e-means misses 1 pair on rows
 normalised by a plain division and 2 on rows from core's `l2_normalize` (they
 differ in the last bits), with either neighbor rule and either label kind; the
@@ -370,17 +370,17 @@ normalisation was compared at that seed only. Over seeds 1 to 20 the misses rang
 from 0 to 3: on the same `l2_normalize` rows and neighbor rule, `emeans_core.fit`
 (whose CPU engine is the same faiss e-means) misses 1.25 on average against 1.30
 for faiss's e-means called directly, equal on 19 of 20 seeds
-([recall_seeds_core025.log](benchmarks/results/recall_seeds_core025.log)).
+([recall_seeds_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/recall_seeds_core025.log)).
 With a second embedding model (embeddinggemma-2, section 2) the defaults found
 all 444 pairs at its working threshold 0.97
-([recall_mix_names_gemma_0.97_core025.log](benchmarks/results/recall_mix_names_gemma_0.97_core025.log)).
+([recall_mix_names_gemma_0.97_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/recall_mix_names_gemma_0.97_core025.log)).
 One caveat: recall drops when the threshold falls in the dense part of a
 model's similarity distribution. With embeddinggemma at 0.90, where 9 179
 pairs qualify (mostly unrelated names), the defaults reach only 0.891
-([recall_mix_names_gemma_0.90_core025.log](benchmarks/results/recall_mix_names_gemma_0.90_core025.log)).
+([recall_mix_names_gemma_0.90_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/recall_mix_names_gemma_0.90_core025.log)).
 Such a threshold is useless for dedup anyway, but run `recall` when you
 change models. A dry run at the defaults spends about 1.3 s in its stages on
-the CPU (median of 3, [dry_run_timing_core025.log](benchmarks/results/dry_run_timing_core025.log)).
+the CPU (median of 3, [dry_run_timing_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/dry_run_timing_core025.log)).
 
 ### 2. Model-dependent results (small local model, indicative only)
 
@@ -405,8 +405,8 @@ the CPU (median of 3, [dry_run_timing_core025.log](benchmarks/results/dry_run_ti
 | GPU | AMD Radeon RX 9060 XT 16 GB (gfx1200), all layers offloaded |
 | Chat server | llama.cpp `llama-server` 1.1.0-dev, commit `35002c6ef` (from `benchmarks/serve_local.sh`; the run did not log it), Unsloth ROCm build (bundles its own HIP runtime); `-ngl 99 -c 98304 -np 4 -fa on --jinja --reasoning-budget 0`: 4 parallel slots of 24 576 tokens, flash attention, the model's Jinja chat template, thinking disabled |
 | Embedding server | llama.cpp `llama-server`; `serve_local.sh` defaults to the same Unsloth build as the chat server, but which binary served this run was not logged; `-ngl 99 -c 8192 -b 8192 -ub 8192 --embedding --pooling cls` |
-| Sampling | llama-server defaults; LightRAG sends no temperature. Output capped at 4 096 tokens per call (`BENCH_LLM_MAX_TOKENS`); without the cap the model sometimes looped on LaTeX-heavy chunks (over 12 000 tokens: 12 445 in one call), so capped outputs are truncated: 112 of the 595 generations in the chat server log stopped at the cap ([logs/llama_chat_mix.log.gz](benchmarks/results/logs/llama_chat_mix.log.gz)) |
-| Throughput | not benchmarked; the chat server log shows about 24 tokens/s per slot (median, generations over 500 tokens) with 4 slots busy. Ingestion: part 2 took 2.2 h (8 053 s, [logs/ingest_mix_part2.log.gz](benchmarks/results/logs/ingest_mix_part2.log.gz)); part 1, interrupted, was not timed |
+| Sampling | llama-server defaults; LightRAG sends no temperature. Output capped at 4 096 tokens per call (`BENCH_LLM_MAX_TOKENS`); without the cap the model sometimes looped on LaTeX-heavy chunks (over 12 000 tokens: 12 445 in one call), so capped outputs are truncated: 112 of the 595 generations in the chat server log stopped at the cap ([logs/llama_chat_mix.log.gz](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/logs/llama_chat_mix.log.gz)) |
+| Throughput | not benchmarked; the chat server log shows about 24 tokens/s per slot (median, generations over 500 tokens) with 4 slots busy. Ingestion: part 2 took 2.2 h (8 053 s, [logs/ingest_mix_part2.log.gz](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/logs/ingest_mix_part2.log.gz)); part 1, interrupted, was not timed |
 | QA settings | `mode=mix`, `chunk_top_k=20`, `max_total_tokens=16000` (the default 30 000 does not fit a 24 576-token slot) |
 
 Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain.py`,
@@ -417,10 +417,10 @@ Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain
 #### Duplicates found
 
 The graph has **7 633 entities**. Merges proposed with name vectors, the
-defaults, emeans-core 0.2.5 ([plans/plan_mix_names_*_core025.json.gz](benchmarks/results/plans/),
-[plans_core025.log](benchmarks/results/plans_core025.log); the 3-epoch plans of
+defaults, emeans-core 0.2.5 ([plans/plan_mix_names_*_core025.json.gz](https://github.com/ogaude/emeans-lightrag/tree/main/benchmarks/results/plans/),
+[plans_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/plans_core025.log); the 3-epoch plans of
 2026-12-02, before emeans-core, proposed 418 and 286 at 0.88 and 0.90,
-[plans_3ep.log](benchmarks/results/plans_3ep.log)):
+[plans_3ep.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/plans_3ep.log)):
 
 | threshold | merges proposed |
 |---:|---:|
@@ -431,7 +431,7 @@ defaults, emeans-core 0.2.5 ([plans/plan_mix_names_*_core025.json.gz](benchmarks
 
 With the stored name + description vectors instead (a 5-epoch plan, the
 default of the time), 393 of the 714 pairs above 0.88 (55 %) had identical descriptions ("Quarks" ~ "Gluons" at 0.975;
-[name_vs_stored_stats.json](benchmarks/results/name_vs_stored_stats.json)),
+[name_vs_stored_stats.json](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/name_vs_stored_stats.json)),
 which is why
 names are compared by default. How often this happens depends on the
 extraction model.
@@ -439,7 +439,7 @@ extraction model.
 #### Merge precision
 
 100 merges drawn from the 0.88 plan of 2026-12-02 (5 epochs), stratified by similarity
-([merge_sample_mix.csv](benchmarks/results/merge_sample_mix.csv)). Labels
+([merge_sample_mix.csv](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/merge_sample_mix.csv)). Labels
 (`label` column: `1` same thing, `0` different, `?` cannot tell) were set in
 one pass, from the names and graph descriptions; they were not independently checked. `?` is mostly
 relation verbs extracted as entities, such as "married to" / "married"):
@@ -468,11 +468,11 @@ passed with `--name-embedding-func`). Nothing had to be re-ingested.
 
 Thresholds do not transfer between models. Two *random* entity names score a
 median cosine of 0.35 with bge-m3 but 0.80 with embeddinggemma and its prompt
-(20 000 random pairs, [name_vs_stored_stats.json](benchmarks/results/name_vs_stored_stats.json)). So the models are compared at a similar number of proposed
+(20 000 random pairs, [name_vs_stored_stats.json](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/name_vs_stored_stats.json)). So the models are compared at a similar number of proposed
 merges, not at the same threshold. Sample precision, labelled the same way (as
 above; the samples are stratified by similarity, so the rows above a
 threshold are an approximation of the plan at that threshold;
-[merge_sample_mix_gemma.csv](benchmarks/results/merge_sample_mix_gemma.csv)):
+[merge_sample_mix_gemma.csv](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/merge_sample_mix_gemma.csv)):
 
 | model | threshold | merges proposed (5-epoch plans of 2026-12-02) | sample correct (excl. `?`) |
 |---|---:|---:|---:|
@@ -488,14 +488,14 @@ The samples and counts are from the 5-epoch plans of 2026-12-02, before
 emeans-core. On emeans-core 0.2.5 (3 epochs) the same thresholds propose 416
 merges (bge-m3 0.88) and 388 (embeddinggemma-2 0.97), and the same counts at the
 other thresholds
-([plans_core025.log](benchmarks/results/plans_core025.log)); the samples were not
+([plans_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/plans_core025.log)); the samples were not
 labelled again.
 
 Only 55-67 % of the bge-m3 merges (same source into the same target) are also
 proposed by embeddinggemma (bge-m3 0.88/0.92/0.95 against embeddinggemma
 0.97/0.98/0.985; 57-69 % counting any two names that share a group;
-[merge_overlap_mix_core025.log](benchmarks/results/merge_overlap_mix_core025.log),
-54-67 % in the 3-epoch plans of 2026-12-02, [merge_overlap_mix.log](benchmarks/results/merge_overlap_mix.log)). At a comparable number of merges
+[merge_overlap_mix_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/merge_overlap_mix_core025.log),
+54-67 % in the 3-epoch plans of 2026-12-02, [merge_overlap_mix.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/merge_overlap_mix.log)). At a comparable number of merges
 embeddinggemma was somewhat more precise here, on small samples
 labelled in one pass. The error types are the same with both: numbered or ordinal siblings
 (Humphrey (V)/(VI), Tom Baker 1930s/1960s pitcher, Antenucci15a/e) and
@@ -521,7 +521,7 @@ the same LightRAG: once without any reranker, once with `EmeansDiversityReranker
 (relevance = bge-m3 query/chunk cosine; no reranking model such as a
 cross-encoder was used). The same Qwen3.5-9B judges whether the answer states
 the reference answer (yes/no)
-([rerank_qa_mix.json](benchmarks/results/rerank_qa_mix.json)).
+([rerank_qa_mix.json](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/rerank_qa_mix.json)).
 
 | | judge accuracy | token F1 | median query time | median rerank time |
 |---|---:|---:|---:|---:|

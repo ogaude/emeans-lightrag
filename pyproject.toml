@@ -13,8 +13,14 @@ requires-python = ">=3.11"
 authors = [{ name = "ogaude", email = "ogaude.code@proton.me" }]
 keywords = ["lightrag", "rag", "knowledge-graph", "entity-resolution", "deduplication", "e-means", "clustering", "rocm"]
 classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
@@ -35,9 +41,15 @@ emeans-lightrag = "emeans_lightrag.cli:main"
 
 [project.urls]
 Source = "https://github.com/ogaude/emeans-lightrag"
+Changelog = "https://github.com/ogaude/emeans-lightrag/blob/main/CHANGELOG.md"
+Issues = "https://github.com/ogaude/emeans-lightrag/issues"
+Benchmarks = "https://github.com/ogaude/emeans-lightrag/tree/main/benchmarks/results"
 
 [tool.hatch.version]
 path = "src/emeans_lightrag/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["src/", "tests/", "examples/", "docs/", "README.md", "CHANGELOG.md", "LICENSE", "pyproject.toml"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/emeans_lightrag"]
