@@ -31,9 +31,10 @@ from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
+import emeans_core
 import numpy as np
 
-from ._backend import _normalize, cluster
+from ._backend import cluster
 
 RerankFunc = Callable[..., Awaitable[list[dict[str, Any]]]]
 
@@ -130,8 +131,8 @@ class EmeansDiversityReranker:
                 if isinstance(i, int) and 0 <= i < len(documents):
                     scores[i] = max(scores[i], float(r.get("relevance_score", 0.0)))
             return scores
-        q = _normalize(await self._embed([query], "query"))[0]
-        return np.clip(_normalize(doc_vecs) @ q, 0.0, 1.0).astype(np.float64)
+        q = emeans_core.l2_normalize(await self._embed([query], "query"), zero_rows="keep")[0]
+        return np.clip(emeans_core.l2_normalize(doc_vecs, zero_rows="keep") @ q, 0.0, 1.0).astype(np.float64)
 
     # -- hook ------------------------------------------------------------- #
 

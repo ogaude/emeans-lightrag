@@ -18,7 +18,7 @@ import emeans_core
 import numpy as np
 from bench_blocking import make_data
 
-from emeans_lightrag._backend import ClusterResult, _normalize
+from emeans_lightrag._backend import ClusterResult
 from emeans_lightrag.entity_dedup import DedupConfig, blocked_pairs
 
 
@@ -31,7 +31,7 @@ def main() -> None:
     ap.add_argument("--out")
     args = ap.parse_args()
     x, planted = make_data(args.n, args.dim, planted=True)
-    x = _normalize(x)
+    x = emeans_core.l2_normalize(x, zero_rows="keep")
     k = args.n // 10
     sims = np.einsum("ij,ij->i", x[planted[:, 0]], x[planted[:, 1]])
     truth = {tuple(sorted(p)) for p in planted[sims >= args.threshold].tolist()}

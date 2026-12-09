@@ -11,10 +11,11 @@ import json
 import time
 from pathlib import Path
 
+import emeans_core
 import torch
 from bench_blocking import make_data
 
-from emeans_lightrag._backend import _normalize, cluster, nearest_centroids
+from emeans_lightrag._backend import cluster, nearest_centroids
 from emeans_lightrag.entity_dedup import _cluster_lists, _verify_blocks
 
 
@@ -44,7 +45,7 @@ def main() -> None:
     k = args.n // 10
     stages = {}
     for _run in ("warm-up", "timed"):
-        stages["normalize"], xn = timed(lambda: _normalize(x))
+        stages["normalize"], xn = timed(lambda: emeans_core.l2_normalize(x, zero_rows="keep"))
         stages["cluster"], res = timed(lambda: cluster(xn, k, backend="gpu", nepochs=3))
         stages["nearest_centroids"], probes = timed(
             lambda res=res: nearest_centroids(xn, res.centroids, 3, device="gpu")

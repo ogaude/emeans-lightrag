@@ -1,4 +1,5 @@
-"""This package's ``_normalize`` against ``emeans_core.l2_normalize(zero_rows="keep")`` (CPU).
+"""emeans-lightrag's former ``_normalize`` (removed after this run, kept here) against
+``emeans_core.l2_normalize(zero_rows="keep")`` (CPU).
 
 Random float32 rows (one all-zero row included), several sizes: the dedup sizes and the reranker's
 (one query, a few dozen documents). Best of ``--repeat`` runs after one warm-up; largest difference
@@ -17,7 +18,13 @@ from pathlib import Path
 import emeans_core
 import numpy as np
 
-from emeans_lightrag._backend import _normalize
+
+def _normalize(x: np.ndarray) -> np.ndarray:
+    """emeans-lightrag's own normalisation until 2026-12-09 (``_backend._normalize``)."""
+    x = np.ascontiguousarray(x, dtype=np.float32)
+    norms = np.linalg.norm(x, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    return x / norms
 
 
 def best(fn, x, repeat: int) -> float:

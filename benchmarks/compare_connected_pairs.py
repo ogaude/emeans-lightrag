@@ -24,7 +24,7 @@ import emeans_core
 import numpy as np
 from bench_blocking import make_data
 
-from emeans_lightrag._backend import ClusterResult, _normalize, cluster
+from emeans_lightrag._backend import ClusterResult, cluster
 from emeans_lightrag.entity_dedup import DedupConfig, blocked_pairs
 
 
@@ -59,7 +59,7 @@ def main() -> None:
 
     x, planted = make_data(args.n, args.dim, planted=True)
     perm = np.random.default_rng(1).permutation(args.n)
-    x = _normalize(x[perm])
+    x = emeans_core.l2_normalize(x[perm], zero_rows="keep")
     where = np.empty_like(perm)
     where[perm] = np.arange(args.n)
     planted = where[planted]

@@ -18,7 +18,7 @@ import emeans_core
 import numpy as np
 from bench_blocking import make_data
 
-from emeans_lightrag._backend import ClusterResult, _normalize
+from emeans_lightrag._backend import ClusterResult
 from emeans_lightrag.entity_dedup import DedupConfig, blocking_recall
 
 
@@ -29,7 +29,7 @@ def main() -> None:
     ap.add_argument("--device", choices=["gpu", "cpu"], default="gpu")
     ap.add_argument("--out")
     args = ap.parse_args()
-    x = _normalize(make_data(args.n, args.dim))
+    x = emeans_core.l2_normalize(make_data(args.n, args.dim), zero_rows="keep")
     k = args.n // 10
 
     def direct() -> tuple[np.ndarray, np.ndarray, dict]:

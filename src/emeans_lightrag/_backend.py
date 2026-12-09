@@ -47,13 +47,6 @@ def gpu_available() -> bool:
     return bool(emeans_core.backend_info()["gpu_available"])
 
 
-def _normalize(x: np.ndarray) -> np.ndarray:
-    x = np.ascontiguousarray(x, dtype=np.float32)
-    norms = np.linalg.norm(x, axis=1, keepdims=True)
-    norms[norms == 0] = 1.0
-    return x / norms
-
-
 def _run_gpu(x: np.ndarray, k: int, seed: int, nepochs: int) -> ClusterResult:
     if not gpu_available():
         raise BackendUnavailable("torch with a visible GPU is required for the gpu backend")
@@ -111,7 +104,7 @@ def _run_sklearn(x: np.ndarray, k: int, seed: int, nepochs: int) -> ClusterResul
     seconds = time.perf_counter() - t0
     return ClusterResult(
         labels=labels.astype(np.int64),
-        centroids=_normalize(km.cluster_centers_),
+        centroids=emeans_core.l2_normalize(km.cluster_centers_, zero_rows="keep"),
         backend="sklearn",
         seconds=seconds,
     )
@@ -143,13 +136,13 @@ def cluster(
     ``nepochs=None`` uses emeans-core's defaults on the CPU (k-means++ and 20
     epochs on small inputs), and 3 epochs on the other backends.
     """
-    x = _normalize(x)
+    x = emeans_core.l2_normalize(x, zero_rows="keep")
     n = x.shape[0]
     k = int(max(1, min(k, n)))
     if k == 1:
         return ClusterResult(
             labels=np.zeros(n, dtype=np.int64),
-            centroids=_normalize(x.mean(axis=0, keepdims=True)),
+            centroids=emeans_core.l2_normalize(x.mean(axis=0, keepdims=True), zero_rows="keep"),
             backend="trivial",
         )
     concrete = resolve_backend(backend)

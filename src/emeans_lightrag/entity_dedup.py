@@ -51,7 +51,7 @@ from typing import Any
 import emeans_core
 import numpy as np
 
-from ._backend import ClusterResult, _normalize, cluster, gpu_available, nearest_centroids
+from ._backend import ClusterResult, cluster, gpu_available, nearest_centroids
 
 GRAPH_FIELD_SEP = "<SEP>"
 
@@ -324,7 +324,7 @@ def blocked_pairs(
     most similar pair for larger components (``n_pairs`` still counts them all).
     A pile of m near-identical entities otherwise stores about m²/2 pairs.
     """
-    x = _normalize(vectors)
+    x = emeans_core.l2_normalize(vectors, zero_rows="keep")
     n = x.shape[0]
     k = config.resolve_k(n)
     if n < 2:
@@ -713,7 +713,7 @@ def exhaustive_pairs(
     With ``rows`` only pairs touching those rows are returned: that is the
     sampled ground truth :func:`blocking_recall` uses.
     """
-    x = _normalize(vectors)
+    x = emeans_core.l2_normalize(vectors, zero_rows="keep")
     n = x.shape[0]
     codes = None if cross_type else _type_codes(types, n)
     query = np.arange(n) if rows is None else np.asarray(sorted(set(rows)), dtype=np.int64)
