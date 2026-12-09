@@ -1,0 +1,10 @@
+bge-m3 0.88: pairs >= 0.88: 467; groups: 325 (0 need review); merges: 416; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans
+bge-m3 0.90: pairs >= 0.9: 314; groups: 242 (0 need review); merges: 285; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans
+bge-m3 0.92: pairs >= 0.92: 194; groups: 169 (0 need review); merges: 186; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans
+bge-m3 0.95: pairs >= 0.95: 89; groups: 84 (0 need review); merges: 88; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans
+gemma 0.97: pairs >= 0.97: 444; groups: 322 (0 need review); merges: 388; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans
+gemma 0.975: pairs >= 0.975: 346; groups: 264 (0 need review); merges: 310; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans
+gemma 0.98: pairs >= 0.98: 263; groups: 212 (0 need review); merges: 240; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans
+gemma 0.985: pairs >= 0.985: 188; groups: 162 (0 need review); merges: 178; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans
+gemma 0.99: pairs >= 0.99: 121; groups: 115 (0 need review); merges: 119; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans
+stored 0.88: pairs >= 0.88: 714; groups: 378 (2 need review); merges: 492; emeans-core 0.2.5, CPU engine faiss-cpu 1.16.0 NumpyEmeans

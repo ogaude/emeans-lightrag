@@ -1,0 +1,19 @@
+{
+ "stored_plan": "benchmarks/results/plans/plan_mix_0.88_core025.json.gz",
+ "threshold": 0.88,
+ "pairs": 610,
+ "pairs_with_identical_description": 297,
+ "share": 0.48688524590163934,
+ "random_name_pairs": {
+  "bge-m3": {
+   "n": 20000,
+   "median": 0.3463233709335327,
+   "p99": 0.5468318462371826
+  },
+  "embeddinggemma-2": {
+   "n": 20000,
+   "median": 0.799429714679718,
+   "p99": 0.8521851301193237
+  }
+ }
+}

@@ -1,0 +1,6 @@
+dry run of emeans-lightrag dedup, bge-m3 names (name cache), threshold 0.95, defaults, CPU, emeans-core 0.2.5; per-stage seconds, 3 runs
+command: emeans-lightrag dedup --working-dir benchmarks/data/rag_mix --embedding-func local_llm:make_embedding_func --name-cache benchmarks/out/mix_names.npz --threshold 0.95 --backend cpu
+collect 0.03 embed_names 0.02 cluster 0.51 block_and_verify 0.73 group 0.00  total 1.29
+collect 0.03 embed_names 0.02 cluster 0.54 block_and_verify 0.77 group 0.00  total 1.37
+collect 0.04 embed_names 0.02 cluster 0.51 block_and_verify 0.73 group 0.00  total 1.30
+median total 1.30 s

@@ -1,0 +1,29 @@
+{
+ "plans": "results/plans/*_core025.json.gz",
+ "rows": [
+  {
+   "bge_m3_threshold": 0.88,
+   "embeddinggemma_threshold": 0.97,
+   "bge_m3_merges": 416,
+   "bge_m3_n_merges_field": 416,
+   "same_merge": 227,
+   "same_group": 239
+  },
+  {
+   "bge_m3_threshold": 0.92,
+   "embeddinggemma_threshold": 0.98,
+   "bge_m3_merges": 186,
+   "bge_m3_n_merges_field": 186,
+   "same_merge": 117,
+   "same_group": 125
+  },
+  {
+   "bge_m3_threshold": 0.95,
+   "embeddinggemma_threshold": 0.985,
+   "bge_m3_merges": 88,
+   "bge_m3_n_merges_field": 88,
+   "same_merge": 59,
+   "same_group": 61
+  }
+ ]
+}

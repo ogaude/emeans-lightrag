@@ -340,32 +340,34 @@ clustering time only, warm
 Recall is measured against an exhaustive search over the *same* vectors, so it
 describes the blocking, not the embedding model; another model would move the
 figures slightly, not the conclusion. 7 633 entity names from the corpus in
-section 2, threshold 0.90, 316 true pairs, today's defaults (3 epochs, 2 neighbor
-clusters), recorded on 2026-12-02 on the CPU with `faiss.contrib.e_means`, before
-the move to emeans-core; not re-run on emeans-core 0.2.5, whose neighbor rule
-(own cluster plus the nearest others) can compare slightly different clusters
-([recall_mix_names_3ep.json](benchmarks/results/recall_mix_names_3ep.json)):
+section 2, threshold 0.90, 316 true pairs, the defaults (3 epochs, 2 neighbor
+clusters), on the CPU with emeans-core 0.2.5
+([recall_mix_names_core025.log](benchmarks/results/recall_mix_names_core025.log)):
 
 | entities per cluster | neighbor clusters | recall | comparisons vs exhaustive |
 |---:|---:|---:|---:|
-| 10 | 0 | 0.902 | 0.5 % |
-| 10 | 2 | **0.997** | 1.6 % |
-| 50 | 2 | 0.987 | 7.5 % |
+| 10 | 0 | 0.918 | 0.5 % |
+| 10 | 2 | **0.994** | 1.6 % |
+| 50 | 2 | 0.981 | 7.4 % |
 | 200 | 2 | 0.991 | 23 % |
 
-Small clusters plus 2 neighbors give the best recall at the lowest cost (1 of
-316 pairs missed), hence the default `cluster_size=10`. With 5 epochs the
-same setting found all 316 ([recall_mix_names.json](benchmarks/results/recall_mix_names.json)).
+Small clusters plus 2 neighbors give the best recall at the lowest cost (2 of
+316 pairs missed), hence the default `cluster_size=10`. The same sweep recorded
+on 2026-12-02, before the move to emeans-core (`faiss.contrib.e_means` directly,
+the row's 3 nearest clusters instead of its own plus the 2 nearest others), gave
+0.997 (1 missed) for that setting
+([recall_mix_names_3ep.json](benchmarks/results/recall_mix_names_3ep.json)),
+and all 316 with 5 epochs ([recall_mix_names.json](benchmarks/results/recall_mix_names.json)).
 With a second embedding model (embeddinggemma-2, section 2) the defaults found
 all 444 pairs at its working threshold 0.97
-([recall_mix_names_gemma_0.97_3ep.json](benchmarks/results/recall_mix_names_gemma_0.97_3ep.json)).
+([recall_mix_names_gemma_0.97_core025.log](benchmarks/results/recall_mix_names_gemma_0.97_core025.log)).
 One caveat: recall drops when the threshold falls in the dense part of a
 model's similarity distribution. With embeddinggemma at 0.90, where 9 179
-pairs qualify (mostly unrelated names), the defaults reach only 0.903
-([recall_mix_names_gemma_0.90_3ep.json](benchmarks/results/recall_mix_names_gemma_0.90_3ep.json)).
+pairs qualify (mostly unrelated names), the defaults reach only 0.891
+([recall_mix_names_gemma_0.90_core025.log](benchmarks/results/recall_mix_names_gemma_0.90_core025.log)).
 Such a threshold is useless for dedup anyway, but run `recall` when you
-change models. A dry run at the defaults spends about 1.1 s in its stages on
-the CPU (e-means CPU, faiss 1.16; per-stage times in the `_3ep` plan files).
+change models. A dry run at the defaults spends about 1.3 s in its stages on
+the CPU (median of 3, [dry_run_timing_core025.log](benchmarks/results/dry_run_timing_core025.log)).
 
 ### 2. Model-dependent results (small local model, indicative only)
 
@@ -401,14 +403,16 @@ Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain
 
 #### Duplicates found
 
-The graph has **7 633 entities**. Merges proposed with name vectors, today's
-defaults, recorded on 2026-12-02 before the move to emeans-core ([plans/plan_mix_names_*_3ep.json.gz](benchmarks/results/plans/),
+The graph has **7 633 entities**. Merges proposed with name vectors, the
+defaults, emeans-core 0.2.5 ([plans/plan_mix_names_*_core025.json.gz](benchmarks/results/plans/),
+[plans_core025.log](benchmarks/results/plans_core025.log); the 2026-12-02 plans,
+before emeans-core, proposed 418 and 286 at 0.88 and 0.90,
 [plans_3ep.log](benchmarks/results/plans_3ep.log)):
 
 | threshold | merges proposed |
 |---:|---:|
-| 0.88 | 418 |
-| 0.90 | 286 |
+| 0.88 | 416 |
+| 0.90 | 285 |
 | 0.92 | 186 |
 | 0.95 | 88 |
 
@@ -421,7 +425,7 @@ extraction model.
 
 #### Merge precision
 
-100 merges drawn from the 0.88 plan, stratified by similarity
+100 merges drawn from the 0.88 plan of 2026-12-02 (5 epochs), stratified by similarity
 ([merge_sample_mix.csv](benchmarks/results/merge_sample_mix.csv)). Labels
 (`label` column: `1` same thing, `0` different, `?` cannot tell) were set in
 one pass, from the names and graph descriptions; they were not independently checked. `?` is mostly
@@ -457,7 +461,7 @@ above; the samples are stratified by similarity, so the rows above a
 threshold are an approximation of the plan at that threshold;
 [merge_sample_mix_gemma.csv](benchmarks/results/merge_sample_mix_gemma.csv)):
 
-| model | threshold | merges proposed | sample correct (excl. `?`) |
+| model | threshold | merges proposed (2026-12-02 plans) | sample correct (excl. `?`) |
 |---|---:|---:|---:|
 | bge-m3 | 0.88 | 418 | 62/86 (72 %) |
 | bge-m3 | 0.92 | 186 | 48/55 (87 %) |
@@ -467,10 +471,17 @@ threshold are an approximation of the plan at that threshold;
 | embeddinggemma-2 | 0.985 | 178 | 40/42 (95 %) |
 | embeddinggemma-2 | 0.99 | 119 | 28/29 (97 %) |
 
-Only 54-67 % of the bge-m3 merges (same source into the same target) are also
+The samples and counts are from the plans of 2026-12-02, before emeans-core. On
+emeans-core 0.2.5 the same settings propose 416 merges (bge-m3 0.88) and 388
+(embeddinggemma-2 0.97), and the same counts at the other thresholds
+([plans_core025.log](benchmarks/results/plans_core025.log)); the samples were not
+labelled again.
+
+Only 55-67 % of the bge-m3 merges (same source into the same target) are also
 proposed by embeddinggemma (bge-m3 0.88/0.92/0.95 against embeddinggemma
-0.97/0.98/0.985; 57-69 % counting any two names that share a group,
-[merge_overlap_mix.log](benchmarks/results/merge_overlap_mix.log)). At a comparable number of merges
+0.97/0.98/0.985; 57-69 % counting any two names that share a group;
+[merge_overlap_mix_core025.log](benchmarks/results/merge_overlap_mix_core025.log),
+54-67 % in the 2026-12-02 plans, [merge_overlap_mix.log](benchmarks/results/merge_overlap_mix.log)). At a comparable number of merges
 embeddinggemma was somewhat more precise here, on small samples
 labelled in one pass. The error types are the same with both: numbered or ordinal siblings
 (Humphrey (V)/(VI), Tom Baker 1930s/1960s pitcher, Antenucci15a/e) and

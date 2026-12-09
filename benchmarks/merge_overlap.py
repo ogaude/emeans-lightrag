@@ -3,7 +3,7 @@
 A merge is a (source, target) pair of a group the plan applies (``needs_review`` groups
 are not applied). "Same merge" means the other plan merges the same source into the
 same target; "same group" means the two names end up in one applied group of the other
-plan, whichever is the target. Reads the recorded plans in ``results/plans/``.
+plan, whichever is the target. Reads the recorded plans in ``results/plans/`` (``--suffix``).
 
     python benchmarks/merge_overlap.py --out benchmarks/results/merge_overlap_mix.json
 """
@@ -37,11 +37,12 @@ def merges(path: Path) -> tuple[set[tuple[str, str]], dict[str, str], int]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
+    ap.add_argument("--suffix", default="3ep", help="plan file suffix: 3ep (2026-12-02) or core025")
     args = ap.parse_args()
     rows = []
     for bge, gemma in PAIRS:
-        a, _, n_a = merges(PLANS / f"plan_mix_names_{bge}_3ep.json.gz")
-        b, b_group, _ = merges(PLANS / f"plan_mix_gemma_{gemma}_3ep.json.gz")
+        a, _, n_a = merges(PLANS / f"plan_mix_names_{bge}_{args.suffix}.json.gz")
+        b, b_group, _ = merges(PLANS / f"plan_mix_gemma_{gemma}_{args.suffix}.json.gz")
         same_merge = len(a & b)
         same_group = sum(1 for s, t in a if s in b_group and b_group.get(s) == b_group.get(t))
         row = {
@@ -59,7 +60,8 @@ def main() -> None:
             f"same group {same_group} ({same_group / len(a):.1%})"
         )
     if args.out:
-        Path(args.out).write_text(json.dumps({"plans": "results/plans/*_3ep.json.gz", "rows": rows}, indent=1))
+        out = {"plans": f"results/plans/*_{args.suffix}.json.gz", "rows": rows}
+        Path(args.out).write_text(json.dumps(out, indent=1))
 
 
 if __name__ == "__main__":

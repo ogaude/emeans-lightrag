@@ -36,6 +36,11 @@ cites the current ones.
 | `dense_pile_{cpu,gpu}_core025_{before,switched}.{json,log}` | dense piles on emeans-core 0.2.5: `before` runs this package's former scan (commit fe81281), `switched` the search through `connected_pairs`; both against `connected_pairs` called directly | `bench_dense_pile.py` |
 | `pile_memory_cpu_core025.{json,log}` | `pile_memory_cpu` again with the search through `connected_pairs` (0.2.5) | `bench_pile_memory.py` |
 | `merge_overlap_mix.{json,log}` | share of the bge-m3 merges (0.88 / 0.92 / 0.95) that embeddinggemma-2 (0.97 / 0.98 / 0.985) also proposes, as the same merge or in the same group; from the `_3ep` plans | `merge_overlap.py` |
+| `recall_mix_names_core025.{json,log}`, `recall_mix_names_gemma_{0.90,0.97}_core025.{json,log}` | the real-graph recall sweeps again on emeans-core 0.2.5 (CPU, 3 epochs, all 7 633 rows; names from the caches in `benchmarks/out/`, no embedding calls) | `emeans-lightrag recall` |
+| `plans/plan_mix_{names,gemma}_<t>_core025.json.gz`, `plans/plan_mix_0.88_core025.json.gz`, `plans_core025.log` | the real-graph plans again on emeans-core 0.2.5 (defaults, CPU): bge-m3 names, embeddinggemma-2 names, stored vectors at 0.88 | `emeans-lightrag dedup` |
+| `merge_overlap_mix_core025.{json,log}` | `merge_overlap_mix` from the `_core025` plans | `merge_overlap.py --suffix core025` |
+| `name_vs_stored_stats_core025.json` | `name_vs_stored_stats` from the 0.2.5 stored-vector plan at 0.88; its 2 `needs_review` groups list only each member's best pair, so it counts 610 listed pairs, not all 714, and is not used in the README | `name_vs_stored_stats.py` |
+| `dry_run_timing_core025.{json,log}` | per-stage seconds of a dry run at the defaults (bge-m3 names, 0.95, CPU), 3 runs | `emeans-lightrag dedup` |
 | `tool_plan_cpu.{json,log}` | time and peak memory of a plan in the LightRAG port, before (`old`, every pair stored) and after (`new`) the streamed search, with and without a pile (CPU, 3 runs each, log shows the fastest) | `bench_tool_plan.py` |
 | `probe_variants_500k.log` | neighbor-cluster choice: float32/float16/bfloat16, topk vs argmax, agreement with float32 | inline script, not kept (output only) |
 | `epochs_rx9060xt.{json,log}` | e-means epochs vs k-means iterations, real names + synthetic 50k-500k | `bench_epochs.py` |
