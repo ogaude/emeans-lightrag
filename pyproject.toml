@@ -49,7 +49,7 @@ Benchmarks = "https://github.com/ogaude/emeans-lightrag/tree/main/benchmarks/res
 path = "src/emeans_lightrag/__init__.py"
 
 [tool.hatch.build.targets.sdist]
-include = ["src/", "tests/", "examples/", "docs/", "README.md", "CHANGELOG.md", "LICENSE", "pyproject.toml"]
+include = ["/src", "/tests", "/examples", "/docs", "/README.md", "/CHANGELOG.md", "/LICENSE", "/pyproject.toml"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/emeans_lightrag"]
