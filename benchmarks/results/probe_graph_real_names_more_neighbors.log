@@ -1,0 +1,162 @@
+bge-m3           t 0.90 seed  1234 brute fp32     same 1.0000  certified nan  found 601/602  recall 0.9983  comparisons 505,103
+bge-m3           t 0.95 seed  1234 brute fp32     same 1.0000  certified nan  found 194/194  recall 1.0000  comparisons 505,103
+bge-m3           t 0.90 seed  1234 brute fp16     same 0.9906  certified nan  found 601/602  recall 0.9983  comparisons 505,351
+bge-m3           t 0.95 seed  1234 brute fp16     same 0.9906  certified nan  found 194/194  recall 1.0000  comparisons 505,351
+bge-m3           t 0.90 seed  1234 graph L=8      same 0.5343  certified 0.0014  found 591/602  recall 0.9817  comparisons 557,635
+bge-m3           t 0.95 seed  1234 graph L=8      same 0.5343  certified 0.0014  found 194/194  recall 1.0000  comparisons 557,635
+bge-m3           t 0.90 seed  1234 graph L=16     same 0.6755  certified 0.0021  found 599/602  recall 0.9950  comparisons 547,377
+bge-m3           t 0.95 seed  1234 graph L=16     same 0.6755  certified 0.0021  found 194/194  recall 1.0000  comparisons 547,377
+bge-m3           t 0.90 seed  1234 graph L=32     same 0.7832  certified 0.0035  found 601/602  recall 0.9983  comparisons 535,496
+bge-m3           t 0.95 seed  1234 graph L=32     same 0.7832  certified 0.0035  found 194/194  recall 1.0000  comparisons 535,496
+bge-m3           t 0.90 seed  1234 brute fp16 +1  same nan  certified nan  found 601/602  recall 0.9983  comparisons 693,660
+bge-m3           t 0.95 seed  1234 brute fp16 +1  same nan  certified nan  found 194/194  recall 1.0000  comparisons 693,660
+bge-m3           t 0.90 seed  1234 graph L=8 +1   same nan  certified nan  found 593/602  recall 0.9850  comparisons 771,625
+bge-m3           t 0.95 seed  1234 graph L=8 +1   same nan  certified nan  found 194/194  recall 1.0000  comparisons 771,625
+bge-m3           t 0.90 seed  1234 graph L=16 +1  same nan  certified nan  found 599/602  recall 0.9950  comparisons 758,894
+bge-m3           t 0.95 seed  1234 graph L=16 +1  same nan  certified nan  found 194/194  recall 1.0000  comparisons 758,894
+bge-m3           t 0.90 seed  1234 graph L=32 +1  same nan  certified nan  found 601/602  recall 0.9983  comparisons 739,387
+bge-m3           t 0.95 seed  1234 graph L=32 +1  same nan  certified nan  found 194/194  recall 1.0000  comparisons 739,387
+bge-m3           t 0.90 seed  1234 brute fp16 +2  same nan  certified nan  found 602/602  recall 1.0000  comparisons 883,792
+bge-m3           t 0.95 seed  1234 brute fp16 +2  same nan  certified nan  found 194/194  recall 1.0000  comparisons 883,792
+bge-m3           t 0.90 seed  1234 graph L=8 +2   same nan  certified nan  found 594/602  recall 0.9867  comparisons 989,007
+bge-m3           t 0.95 seed  1234 graph L=8 +2   same nan  certified nan  found 194/194  recall 1.0000  comparisons 989,007
+bge-m3           t 0.90 seed  1234 graph L=16 +2  same nan  certified nan  found 599/602  recall 0.9950  comparisons 972,598
+bge-m3           t 0.95 seed  1234 graph L=16 +2  same nan  certified nan  found 194/194  recall 1.0000  comparisons 972,598
+bge-m3           t 0.90 seed  1234 graph L=32 +2  same nan  certified nan  found 602/602  recall 1.0000  comparisons 945,862
+bge-m3           t 0.95 seed  1234 graph L=32 +2  same nan  certified nan  found 194/194  recall 1.0000  comparisons 945,862
+bge-m3           t 0.90 seed     1 brute fp32     same 1.0000  certified nan  found 601/602  recall 0.9983  comparisons 555,868
+bge-m3           t 0.95 seed     1 brute fp32     same 1.0000  certified nan  found 194/194  recall 1.0000  comparisons 555,868
+bge-m3           t 0.90 seed     1 brute fp16     same 0.9902  certified nan  found 601/602  recall 0.9983  comparisons 556,132
+bge-m3           t 0.95 seed     1 brute fp16     same 0.9902  certified nan  found 194/194  recall 1.0000  comparisons 556,132
+bge-m3           t 0.90 seed     1 graph L=8      same 0.5421  certified 0.0030  found 594/602  recall 0.9867  comparisons 617,376
+bge-m3           t 0.95 seed     1 graph L=8      same 0.5421  certified 0.0030  found 193/194  recall 0.9948  comparisons 617,376
+bge-m3           t 0.90 seed     1 graph L=16     same 0.6865  certified 0.0033  found 598/602  recall 0.9934  comparisons 600,740
+bge-m3           t 0.95 seed     1 graph L=16     same 0.6865  certified 0.0033  found 194/194  recall 1.0000  comparisons 600,740
+bge-m3           t 0.90 seed     1 graph L=32     same 0.7952  certified 0.0041  found 600/602  recall 0.9967  comparisons 587,680
+bge-m3           t 0.95 seed     1 graph L=32     same 0.7952  certified 0.0041  found 194/194  recall 1.0000  comparisons 587,680
+bge-m3           t 0.90 seed     1 brute fp16 +1  same nan  certified nan  found 601/602  recall 0.9983  comparisons 767,960
+bge-m3           t 0.95 seed     1 brute fp16 +1  same nan  certified nan  found 194/194  recall 1.0000  comparisons 767,960
+bge-m3           t 0.90 seed     1 graph L=8 +1   same nan  certified nan  found 594/602  recall 0.9867  comparisons 860,534
+bge-m3           t 0.95 seed     1 graph L=8 +1   same nan  certified nan  found 193/194  recall 0.9948  comparisons 860,534
+bge-m3           t 0.90 seed     1 graph L=16 +1  same nan  certified nan  found 598/602  recall 0.9934  comparisons 837,203
+bge-m3           t 0.95 seed     1 graph L=16 +1  same nan  certified nan  found 194/194  recall 1.0000  comparisons 837,203
+bge-m3           t 0.90 seed     1 graph L=32 +1  same nan  certified nan  found 600/602  recall 0.9967  comparisons 817,353
+bge-m3           t 0.95 seed     1 graph L=32 +1  same nan  certified nan  found 194/194  recall 1.0000  comparisons 817,353
+bge-m3           t 0.90 seed     1 brute fp16 +2  same nan  certified nan  found 601/602  recall 0.9983  comparisons 979,507
+bge-m3           t 0.95 seed     1 brute fp16 +2  same nan  certified nan  found 194/194  recall 1.0000  comparisons 979,507
+bge-m3           t 0.90 seed     1 graph L=8 +2   same nan  certified nan  found 594/602  recall 0.9867  comparisons 1,105,360
+bge-m3           t 0.95 seed     1 graph L=8 +2   same nan  certified nan  found 193/194  recall 0.9948  comparisons 1,105,360
+bge-m3           t 0.90 seed     1 graph L=16 +2  same nan  certified nan  found 598/602  recall 0.9934  comparisons 1,075,664
+bge-m3           t 0.95 seed     1 graph L=16 +2  same nan  certified nan  found 194/194  recall 1.0000  comparisons 1,075,664
+bge-m3           t 0.90 seed     1 graph L=32 +2  same nan  certified nan  found 600/602  recall 0.9967  comparisons 1,047,149
+bge-m3           t 0.95 seed     1 graph L=32 +2  same nan  certified nan  found 194/194  recall 1.0000  comparisons 1,047,149
+bge-m3           t 0.90 seed     2 brute fp32     same 1.0000  certified nan  found 601/602  recall 0.9983  comparisons 605,743
+bge-m3           t 0.95 seed     2 brute fp32     same 1.0000  certified nan  found 193/194  recall 0.9948  comparisons 605,743
+bge-m3           t 0.90 seed     2 brute fp16     same 0.9900  certified nan  found 601/602  recall 0.9983  comparisons 606,327
+bge-m3           t 0.95 seed     2 brute fp16     same 0.9900  certified nan  found 193/194  recall 0.9948  comparisons 606,327
+bge-m3           t 0.90 seed     2 graph L=8      same 0.5463  certified 0.0037  found 596/602  recall 0.9900  comparisons 673,410
+bge-m3           t 0.95 seed     2 graph L=8      same 0.5463  certified 0.0037  found 192/194  recall 0.9897  comparisons 673,410
+bge-m3           t 0.90 seed     2 graph L=16     same 0.6862  certified 0.0059  found 599/602  recall 0.9950  comparisons 661,091
+bge-m3           t 0.95 seed     2 graph L=16     same 0.6862  certified 0.0059  found 193/194  recall 0.9948  comparisons 661,091
+bge-m3           t 0.90 seed     2 graph L=32     same 0.7923  certified 0.0077  found 601/602  recall 0.9983  comparisons 643,298
+bge-m3           t 0.95 seed     2 graph L=32     same 0.7923  certified 0.0077  found 193/194  recall 0.9948  comparisons 643,298
+bge-m3           t 0.90 seed     2 brute fp16 +1  same nan  certified nan  found 601/602  recall 0.9983  comparisons 836,426
+bge-m3           t 0.95 seed     2 brute fp16 +1  same nan  certified nan  found 193/194  recall 0.9948  comparisons 836,426
+bge-m3           t 0.90 seed     2 graph L=8 +1   same nan  certified nan  found 597/602  recall 0.9917  comparisons 943,868
+bge-m3           t 0.95 seed     2 graph L=8 +1   same nan  certified nan  found 192/194  recall 0.9897  comparisons 943,868
+bge-m3           t 0.90 seed     2 graph L=16 +1  same nan  certified nan  found 599/602  recall 0.9950  comparisons 922,163
+bge-m3           t 0.95 seed     2 graph L=16 +1  same nan  certified nan  found 193/194  recall 0.9948  comparisons 922,163
+bge-m3           t 0.90 seed     2 graph L=32 +1  same nan  certified nan  found 601/602  recall 0.9983  comparisons 895,581
+bge-m3           t 0.95 seed     2 graph L=32 +1  same nan  certified nan  found 193/194  recall 0.9948  comparisons 895,581
+bge-m3           t 0.90 seed     2 brute fp16 +2  same nan  certified nan  found 602/602  recall 1.0000  comparisons 1,071,296
+bge-m3           t 0.95 seed     2 brute fp16 +2  same nan  certified nan  found 194/194  recall 1.0000  comparisons 1,071,296
+bge-m3           t 0.90 seed     2 graph L=8 +2   same nan  certified nan  found 597/602  recall 0.9917  comparisons 1,220,414
+bge-m3           t 0.95 seed     2 graph L=8 +2   same nan  certified nan  found 192/194  recall 0.9897  comparisons 1,220,414
+bge-m3           t 0.90 seed     2 graph L=16 +2  same nan  certified nan  found 600/602  recall 0.9967  comparisons 1,191,153
+bge-m3           t 0.95 seed     2 graph L=16 +2  same nan  certified nan  found 194/194  recall 1.0000  comparisons 1,191,153
+bge-m3           t 0.90 seed     2 graph L=32 +2  same nan  certified nan  found 602/602  recall 1.0000  comparisons 1,153,086
+bge-m3           t 0.95 seed     2 graph L=32 +2  same nan  certified nan  found 194/194  recall 1.0000  comparisons 1,153,086
+embeddinggemma-2 t 0.90 seed  1234 brute fp32     same 1.0000  certified nan  found 16991/19278  recall 0.8814  comparisons 624,004
+embeddinggemma-2 t 0.97 seed  1234 brute fp32     same 1.0000  certified nan  found 826/827  recall 0.9988  comparisons 624,004
+embeddinggemma-2 t 0.90 seed  1234 brute fp16     same 0.9607  certified nan  found 16999/19278  recall 0.8818  comparisons 628,180
+embeddinggemma-2 t 0.97 seed  1234 brute fp16     same 0.9607  certified nan  found 826/827  recall 0.9988  comparisons 628,180
+embeddinggemma-2 t 0.90 seed  1234 graph L=8      same 0.6135  certified 0.0046  found 15672/19278  recall 0.8129  comparisons 703,369
+embeddinggemma-2 t 0.97 seed  1234 graph L=8      same 0.6135  certified 0.0046  found 822/827  recall 0.9940  comparisons 703,369
+embeddinggemma-2 t 0.90 seed  1234 graph L=16     same 0.7396  certified 0.0062  found 16122/19278  recall 0.8363  comparisons 676,716
+embeddinggemma-2 t 0.97 seed  1234 graph L=16     same 0.7396  certified 0.0062  found 823/827  recall 0.9952  comparisons 676,716
+embeddinggemma-2 t 0.90 seed  1234 graph L=32     same 0.8259  certified 0.0094  found 16372/19278  recall 0.8493  comparisons 658,983
+embeddinggemma-2 t 0.97 seed  1234 graph L=32     same 0.8259  certified 0.0094  found 823/827  recall 0.9952  comparisons 658,983
+embeddinggemma-2 t 0.90 seed  1234 brute fp16 +1  same nan  certified nan  found 17773/19278  recall 0.9219  comparisons 886,131
+embeddinggemma-2 t 0.97 seed  1234 brute fp16 +1  same nan  certified nan  found 826/827  recall 0.9988  comparisons 886,131
+embeddinggemma-2 t 0.90 seed  1234 graph L=8 +1   same nan  certified nan  found 16235/19278  recall 0.8422  comparisons 1,009,390
+embeddinggemma-2 t 0.97 seed  1234 graph L=8 +1   same nan  certified nan  found 822/827  recall 0.9940  comparisons 1,009,390
+embeddinggemma-2 t 0.90 seed  1234 graph L=16 +1  same nan  certified nan  found 16751/19278  recall 0.8689  comparisons 966,289
+embeddinggemma-2 t 0.97 seed  1234 graph L=16 +1  same nan  certified nan  found 823/827  recall 0.9952  comparisons 966,289
+embeddinggemma-2 t 0.90 seed  1234 graph L=32 +1  same nan  certified nan  found 17051/19278  recall 0.8845  comparisons 936,652
+embeddinggemma-2 t 0.97 seed  1234 graph L=32 +1  same nan  certified nan  found 823/827  recall 0.9952  comparisons 936,652
+embeddinggemma-2 t 0.90 seed  1234 brute fp16 +2  same nan  certified nan  found 18213/19278  recall 0.9448  comparisons 1,152,398
+embeddinggemma-2 t 0.97 seed  1234 brute fp16 +2  same nan  certified nan  found 826/827  recall 0.9988  comparisons 1,152,398
+embeddinggemma-2 t 0.90 seed  1234 graph L=8 +2   same nan  certified nan  found 16551/19278  recall 0.8585  comparisons 1,327,958
+embeddinggemma-2 t 0.97 seed  1234 graph L=8 +2   same nan  certified nan  found 823/827  recall 0.9952  comparisons 1,327,958
+embeddinggemma-2 t 0.90 seed  1234 graph L=16 +2  same nan  certified nan  found 17101/19278  recall 0.8871  comparisons 1,267,759
+embeddinggemma-2 t 0.97 seed  1234 graph L=16 +2  same nan  certified nan  found 824/827  recall 0.9964  comparisons 1,267,759
+embeddinggemma-2 t 0.90 seed  1234 graph L=32 +2  same nan  certified nan  found 17433/19278  recall 0.9043  comparisons 1,221,777
+embeddinggemma-2 t 0.97 seed  1234 graph L=32 +2  same nan  certified nan  found 824/827  recall 0.9964  comparisons 1,221,777
+embeddinggemma-2 t 0.90 seed     1 brute fp32     same 1.0000  certified nan  found 17307/19278  recall 0.8978  comparisons 575,722
+embeddinggemma-2 t 0.97 seed     1 brute fp32     same 1.0000  certified nan  found 827/827  recall 1.0000  comparisons 575,722
+embeddinggemma-2 t 0.90 seed     1 brute fp16     same 0.9620  certified nan  found 17307/19278  recall 0.8978  comparisons 578,950
+embeddinggemma-2 t 0.97 seed     1 brute fp16     same 0.9620  certified nan  found 827/827  recall 1.0000  comparisons 578,950
+embeddinggemma-2 t 0.90 seed     1 graph L=8      same 0.5696  certified 0.0028  found 15939/19278  recall 0.8268  comparisons 636,192
+embeddinggemma-2 t 0.97 seed     1 graph L=8      same 0.5696  certified 0.0028  found 819/827  recall 0.9903  comparisons 636,192
+embeddinggemma-2 t 0.90 seed     1 graph L=16     same 0.6996  certified 0.0041  found 16338/19278  recall 0.8475  comparisons 622,438
+embeddinggemma-2 t 0.97 seed     1 graph L=16     same 0.6996  certified 0.0041  found 822/827  recall 0.9940  comparisons 622,438
+embeddinggemma-2 t 0.90 seed     1 graph L=32     same 0.7981  certified 0.0060  found 16629/19278  recall 0.8626  comparisons 608,825
+embeddinggemma-2 t 0.97 seed     1 graph L=32     same 0.7981  certified 0.0060  found 823/827  recall 0.9952  comparisons 608,825
+embeddinggemma-2 t 0.90 seed     1 brute fp16 +1  same nan  certified nan  found 17949/19278  recall 0.9311  comparisons 807,086
+embeddinggemma-2 t 0.97 seed     1 brute fp16 +1  same nan  certified nan  found 827/827  recall 1.0000  comparisons 807,086
+embeddinggemma-2 t 0.90 seed     1 graph L=8 +1   same nan  certified nan  found 16376/19278  recall 0.8495  comparisons 895,542
+embeddinggemma-2 t 0.97 seed     1 graph L=8 +1   same nan  certified nan  found 819/827  recall 0.9903  comparisons 895,542
+embeddinggemma-2 t 0.90 seed     1 graph L=16 +1  same nan  certified nan  found 16815/19278  recall 0.8722  comparisons 873,302
+embeddinggemma-2 t 0.97 seed     1 graph L=16 +1  same nan  certified nan  found 823/827  recall 0.9952  comparisons 873,302
+embeddinggemma-2 t 0.90 seed     1 graph L=32 +1  same nan  certified nan  found 17182/19278  recall 0.8913  comparisons 853,015
+embeddinggemma-2 t 0.97 seed     1 graph L=32 +1  same nan  certified nan  found 824/827  recall 0.9964  comparisons 853,015
+embeddinggemma-2 t 0.90 seed     1 brute fp16 +2  same nan  certified nan  found 18296/19278  recall 0.9491  comparisons 1,048,628
+embeddinggemma-2 t 0.97 seed     1 brute fp16 +2  same nan  certified nan  found 827/827  recall 1.0000  comparisons 1,048,628
+embeddinggemma-2 t 0.90 seed     1 graph L=8 +2   same nan  certified nan  found 16586/19278  recall 0.8604  comparisons 1,172,273
+embeddinggemma-2 t 0.97 seed     1 graph L=8 +2   same nan  certified nan  found 820/827  recall 0.9915  comparisons 1,172,273
+embeddinggemma-2 t 0.90 seed     1 graph L=16 +2  same nan  certified nan  found 17066/19278  recall 0.8853  comparisons 1,139,170
+embeddinggemma-2 t 0.97 seed     1 graph L=16 +2  same nan  certified nan  found 824/827  recall 0.9964  comparisons 1,139,170
+embeddinggemma-2 t 0.90 seed     1 graph L=32 +2  same nan  certified nan  found 17457/19278  recall 0.9055  comparisons 1,107,119
+embeddinggemma-2 t 0.97 seed     1 graph L=32 +2  same nan  certified nan  found 824/827  recall 0.9964  comparisons 1,107,119
+embeddinggemma-2 t 0.90 seed     2 brute fp32     same 1.0000  certified nan  found 16911/19278  recall 0.8772  comparisons 557,298
+embeddinggemma-2 t 0.97 seed     2 brute fp32     same 1.0000  certified nan  found 826/827  recall 0.9988  comparisons 557,298
+embeddinggemma-2 t 0.90 seed     2 brute fp16     same 0.9661  certified nan  found 16918/19278  recall 0.8776  comparisons 558,763
+embeddinggemma-2 t 0.97 seed     2 brute fp16     same 0.9661  certified nan  found 826/827  recall 0.9988  comparisons 558,763
+embeddinggemma-2 t 0.90 seed     2 graph L=8      same 0.5775  certified 0.0039  found 15576/19278  recall 0.8080  comparisons 618,703
+embeddinggemma-2 t 0.97 seed     2 graph L=8      same 0.5775  certified 0.0039  found 820/827  recall 0.9915  comparisons 618,703
+embeddinggemma-2 t 0.90 seed     2 graph L=16     same 0.7005  certified 0.0050  found 15958/19278  recall 0.8278  comparisons 603,097
+embeddinggemma-2 t 0.97 seed     2 graph L=16     same 0.7005  certified 0.0050  found 823/827  recall 0.9952  comparisons 603,097
+embeddinggemma-2 t 0.90 seed     2 graph L=32     same 0.8005  certified 0.0063  found 16229/19278  recall 0.8418  comparisons 589,561
+embeddinggemma-2 t 0.97 seed     2 graph L=32     same 0.8005  certified 0.0063  found 823/827  recall 0.9952  comparisons 589,561
+embeddinggemma-2 t 0.90 seed     2 brute fp16 +1  same nan  certified nan  found 17746/19278  recall 0.9205  comparisons 784,057
+embeddinggemma-2 t 0.97 seed     2 brute fp16 +1  same nan  certified nan  found 827/827  recall 1.0000  comparisons 784,057
+embeddinggemma-2 t 0.90 seed     2 graph L=8 +1   same nan  certified nan  found 16193/19278  recall 0.8400  comparisons 871,101
+embeddinggemma-2 t 0.97 seed     2 graph L=8 +1   same nan  certified nan  found 821/827  recall 0.9927  comparisons 871,101
+embeddinggemma-2 t 0.90 seed     2 graph L=16 +1  same nan  certified nan  found 16626/19278  recall 0.8624  comparisons 847,833
+embeddinggemma-2 t 0.97 seed     2 graph L=16 +1  same nan  certified nan  found 824/827  recall 0.9964  comparisons 847,833
+embeddinggemma-2 t 0.90 seed     2 graph L=32 +1  same nan  certified nan  found 16928/19278  recall 0.8781  comparisons 825,583
+embeddinggemma-2 t 0.97 seed     2 graph L=32 +1  same nan  certified nan  found 824/827  recall 0.9964  comparisons 825,583
+embeddinggemma-2 t 0.90 seed     2 brute fp16 +2  same nan  certified nan  found 18176/19278  recall 0.9428  comparisons 1,010,706
+embeddinggemma-2 t 0.97 seed     2 brute fp16 +2  same nan  certified nan  found 827/827  recall 1.0000  comparisons 1,010,706
+embeddinggemma-2 t 0.90 seed     2 graph L=8 +2   same nan  certified nan  found 16507/19278  recall 0.8563  comparisons 1,128,839
+embeddinggemma-2 t 0.97 seed     2 graph L=8 +2   same nan  certified nan  found 822/827  recall 0.9940  comparisons 1,128,839
+embeddinggemma-2 t 0.90 seed     2 graph L=16 +2  same nan  certified nan  found 16986/19278  recall 0.8811  comparisons 1,096,910
+embeddinggemma-2 t 0.97 seed     2 graph L=16 +2  same nan  certified nan  found 825/827  recall 0.9976  comparisons 1,096,910
+embeddinggemma-2 t 0.90 seed     2 graph L=32 +2  same nan  certified nan  found 17303/19278  recall 0.8976  comparisons 1,067,165
+embeddinggemma-2 t 0.97 seed     2 graph L=32 +2  same nan  certified nan  found 825/827  recall 0.9976  comparisons 1,067,165
+
+recall over the seeds (found / true pairs):
+bge-m3           t 0.90  brute fp32 1803/1806  brute fp16 1803/1806  graph L=8 1781/1806  graph L=16 1796/1806  graph L=32 1802/1806  brute fp16 +1 1803/1806  graph L=8 +1 1784/1806  graph L=16 +1 1796/1806  graph L=32 +1 1802/1806  brute fp16 +2 1805/1806  graph L=8 +2 1785/1806  graph L=16 +2 1797/1806  graph L=32 +2 1804/1806
+bge-m3           t 0.95  brute fp32 581/582  brute fp16 581/582  graph L=8 579/582  graph L=16 581/582  graph L=32 581/582  brute fp16 +1 581/582  graph L=8 +1 579/582  graph L=16 +1 581/582  graph L=32 +1 581/582  brute fp16 +2 582/582  graph L=8 +2 579/582  graph L=16 +2 582/582  graph L=32 +2 582/582
+embeddinggemma-2 t 0.90  brute fp32 51209/57834  brute fp16 51224/57834  graph L=8 47187/57834  graph L=16 48418/57834  graph L=32 49230/57834  brute fp16 +1 53468/57834  graph L=8 +1 48804/57834  graph L=16 +1 50192/57834  graph L=32 +1 51161/57834  brute fp16 +2 54685/57834  graph L=8 +2 49644/57834  graph L=16 +2 51153/57834  graph L=32 +2 52193/57834
+embeddinggemma-2 t 0.97  brute fp32 2479/2481  brute fp16 2479/2481  graph L=8 2461/2481  graph L=16 2468/2481  graph L=32 2469/2481  brute fp16 +1 2480/2481  graph L=8 +1 2462/2481  graph L=16 +1 2470/2481  graph L=32 +1 2471/2481  brute fp16 +2 2480/2481  graph L=8 +2 2465/2481  graph L=16 +2 2473/2481  graph L=32 +2 2473/2481

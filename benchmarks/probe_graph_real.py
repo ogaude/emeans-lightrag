@@ -52,6 +52,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, nargs="+", default=[1234, 1, 2])
     ap.add_argument("--widths", type=int, nargs="+", default=[4, 8, 16, 32])
+    ap.add_argument(
+        "--extra-neighbors",
+        type=int,
+        nargs="*",
+        default=[],
+        help="also run brute fp16 and the graph search with this many more neighbor clusters",
+    )
     ap.add_argument("--out")
     args = ap.parse_args()
     cfg = DedupConfig()
@@ -75,10 +82,21 @@ def main() -> None:
             for w in args.widths:
                 methods[f"graph L={w}"] = graph_probes(x, labels, centroids, m, w)
                 cert[f"graph L={w}"] = certified(x, labels, centroids, methods[f"graph L={w}"], w)
+            for extra in args.extra_neighbors:
+                mm = m + extra
+                methods[f"brute fp16 +{extra}"] = emeans_core.nearest_centroids(
+                    x, centroids, mm, device="gpu", precision="fp16"
+                )
+                for w in args.widths:
+                    methods[f"graph L={w} +{extra}"] = graph_probes(x, labels, centroids, mm, w)
             exact_sets = np.sort(exact, axis=1)
             for name, probes in methods.items():
                 home, visitors = _cluster_lists(labels, probes, k_eff)
-                same = float((np.sort(probes, axis=1) == exact_sets).all(axis=1).mean())
+                same = (
+                    float((np.sort(probes, axis=1) == exact_sets).all(axis=1).mean())
+                    if probes.shape == exact.shape
+                    else float("nan")
+                )
                 for t, truth in truths.items():
                     pairs, comparisons = _verify_blocks(x, home, visitors, t, None, device="gpu")
                     found = {(i, j) for i, j, _ in pairs} & truth
@@ -96,7 +114,7 @@ def main() -> None:
                     }
                     rows.append(row)
                     print(
-                        f"{model:16s} t {t:.2f} seed {seed:5d} {name:11s} same {same:.4f}  "
+                        f"{model:16s} t {t:.2f} seed {seed:5d} {name:14s} same {same:.4f}  "
                         f"certified {cert[name] if name in cert else float('nan'):.4f}  "
                         f"found {len(found)}/{len(truth)}  recall {row['recall']:.4f}  comparisons {comparisons:,}",
                         flush=True,
