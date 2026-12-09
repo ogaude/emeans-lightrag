@@ -1,0 +1,62 @@
+{
+ "env": {
+  "emeans_core": "0.2.4",
+  "device": "cpu"
+ },
+ "rows": [
+  {
+   "method": "lightrag",
+   "m": 3000,
+   "device": "cpu",
+   "seconds": 0.6176225259987405,
+   "peak_mb": 248.8125,
+   "before_mb": 66.796875,
+   "pairs": 4498500
+  },
+  {
+   "method": "core",
+   "m": 3000,
+   "device": "cpu",
+   "seconds": 0.6557691950001754,
+   "peak_mb": 827.890625,
+   "before_mb": 65.6015625,
+   "pairs": 4498500
+  },
+  {
+   "method": "lightrag",
+   "m": 6000,
+   "device": "cpu",
+   "seconds": 1.292539655998553,
+   "peak_mb": 336.0390625,
+   "before_mb": 86.96484375,
+   "pairs": 17997000
+  },
+  {
+   "method": "core",
+   "m": 6000,
+   "device": "cpu",
+   "seconds": 2.2179672829988704,
+   "peak_mb": 1569.02734375,
+   "before_mb": 87.0625,
+   "pairs": 17997000
+  },
+  {
+   "method": "lightrag",
+   "m": 9000,
+   "device": "cpu",
+   "seconds": 2.403109259001212,
+   "peak_mb": 485.48828125,
+   "before_mb": 89.72265625,
+   "pairs": 40495500
+  },
+  {
+   "method": "core",
+   "m": 9000,
+   "device": "cpu",
+   "seconds": 3.8455076280006324,
+   "peak_mb": 1761.1875,
+   "before_mb": 90.11328125,
+   "pairs": 40495500
+  }
+ ]
+}

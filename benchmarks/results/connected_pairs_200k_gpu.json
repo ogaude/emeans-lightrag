@@ -1,0 +1,59 @@
+{
+ "env": {
+  "emeans_core": "0.2.4",
+  "gpu_engine": "emeans-rocm 0.2.16",
+  "n": 200000,
+  "dim": 768,
+  "k": 20000,
+  "threshold": 0.95,
+  "device": "gpu",
+  "neighbor_clusters": 2,
+  "max_group_size": 10,
+  "planted_truth": 2366
+ },
+ "times": {
+  "lightrag": {
+   "median_s": 1.285506890999386,
+   "runs_s": [
+    1.354974673999095,
+    1.285506890999386,
+    1.273151297998993
+   ]
+  },
+  "core": {
+   "median_s": 1.1470008729993424,
+   "runs_s": [
+    1.1011886599990248,
+    1.1470008729993424,
+    1.1663389659988752
+   ]
+  }
+ },
+ "checks": {
+  "same_groups": true,
+  "pair_count": [
+   2366,
+   2366
+  ],
+  "comparisons": [
+   7888435,
+   4130525
+  ],
+  "paired_rows": [
+   4732,
+   4732
+  ],
+  "max_abs_diff_highest": 4.76837158203125e-07,
+  "max_abs_diff_lowest": 4.76837158203125e-07,
+  "listed_pairs": [
+   2366,
+   2366
+  ],
+  "listed_only_lightrag": 0,
+  "listed_only_core": 0,
+  "planted_missed": [
+   0,
+   0
+  ]
+ }
+}

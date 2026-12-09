@@ -1,0 +1,13 @@
+n 200000  k 20000  device cpu  planted pairs >= 0.95: 2366
+lightrag  median  24.53 s  (24.37, 24.53, 24.61)
+core      median  24.55 s  (24.40, 24.60, 24.55)
+  same_groups: True
+  pair_count: [2366, 2366]  [lightrag, core]
+  comparisons: [7888621, 4130721]  [lightrag, core]
+  paired_rows: [4732, 4732]  [lightrag, core]
+  max_abs_diff_highest: 7.152557373046875e-07
+  max_abs_diff_lowest: 7.152557373046875e-07
+  listed_pairs: [2366, 2366]  [lightrag, core]
+  listed_only_lightrag: 0
+  listed_only_core: 0
+  planted_missed: [0, 0]  [lightrag, core]

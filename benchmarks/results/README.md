@@ -19,6 +19,8 @@ cites the current ones.
 | `profile_500k_v7_core.{json,log}` | same, on emeans-core 0.2.0 (neighbor-cluster choice and pair similarities) | `profile_blocking.py` |
 | `profile_500k_v8_train_labels.{json,log}` | same, on emeans-core 0.2.4 with GPU labels from the last training pass (`fit(labels="train")`) | `profile_blocking.py` |
 | `train_labels_{200k,500k}_gpu.{json,log}` | GPU `fit` time with float32 labels against training labels, 3 seeds each; planted pairs the blocked search misses with 0 and 2 neighbor clusters (emeans-core 0.2.4, emeans-rocm 0.2.16) | `compare_train_labels.py` |
+| `connected_pairs_{200k,500k}_{gpu,cpu}.{json,log}` | the streamed search (`blocked_pairs(all_pairs=False)`) against `emeans_core.connected_pairs` 0.2.4 on the same clustering: time (median of 3) and agreement of groups, pair counts, per-row bounds, listed pairs and planted pairs; shuffled rows | `compare_connected_pairs.py` |
+| `dense_pile_{cpu,gpu}.{json,log}` | same comparison on dense piles (3 000 to 9 000 near-identical rows, every pair similar): time and process peak memory, one process per run | `bench_dense_pile.py` |
 | `core_fit_500k_gpu.{json,log}`, `core_fit_50k_cpu.{json,log}` | `emeans_core.fit` against a direct e-means call (the GPU `direct` row: script at commit 4512d21) | `compare_core_fit.py` |
 | `core_recall_real_names.log` | blocking recall on the real names (bge-m3, all rows, types ignored), before (`old/`) and after the move to emeans-core | inline script, not kept (output only) |
 | `pile_memory_cpu.{json,log}` | peak memory of a plan with 0, 8 000 or 16 000 near-identical names among 40 000, streamed against all pairs kept (CPU) | `bench_pile_memory.py` |
