@@ -129,14 +129,17 @@ def cluster(
     backend: str = "auto",
     seed: int = 1234,
     nepochs: int | None = 3,
+    normalized: bool = False,
 ) -> ClusterResult:
-    """Cluster rows of ``x`` (normalized here) into ``k`` clusters.
+    """Cluster rows of ``x`` (normalized here, unless ``normalized`` says they are unit
+    float32 rows already) into ``k`` clusters.
 
     ``k`` is clamped to ``[1, n]``. With ``k == 1`` no library is called.
     ``nepochs=None`` uses emeans-core's defaults on the CPU (k-means++ and 20
     epochs on small inputs), and 3 epochs on the other backends.
     """
-    x = emeans_core.l2_normalize(x, zero_rows="keep")
+    if not normalized:
+        x = emeans_core.l2_normalize(x, zero_rows="keep")
     n = x.shape[0]
     k = int(max(1, min(k, n)))
     if k == 1:

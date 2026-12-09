@@ -46,7 +46,7 @@ def main() -> None:
     stages = {}
     for _run in ("warm-up", "timed"):
         stages["normalize"], xn = timed(lambda: emeans_core.l2_normalize(x, zero_rows="keep"))
-        stages["cluster"], res = timed(lambda: cluster(xn, k, backend="gpu", nepochs=3))
+        stages["cluster"], res = timed(lambda: cluster(xn, k, backend="gpu", nepochs=3, normalized=True))
         stages["nearest_centroids"], probes = timed(
             lambda res=res: nearest_centroids(xn, res.centroids, 3, device="gpu")
         )

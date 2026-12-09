@@ -340,7 +340,7 @@ def blocked_pairs(
             None if all_pairs else np.full(n, -np.inf, np.float32),
         )
     if clustering is None:
-        clustering = cluster(x, k, backend=config.backend, seed=config.seed, nepochs=config.nepochs)
+        clustering = cluster(x, k, backend=config.backend, seed=config.seed, nepochs=config.nepochs, normalized=True)
     labels = clustering.labels
     k = clustering.centroids.shape[0]
     codes = None if config.cross_type else _type_codes(types, n)

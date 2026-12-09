@@ -18,6 +18,7 @@ cites the current ones.
 | `profile_500k_v6_{highest,high}.{json,log}` | same, at commit b9a59ac, after the padding fix | `profile_blocking.py --precision` |
 | `profile_500k_v7_core.{json,log}` | same, on emeans-core 0.2.0 (neighbor-cluster choice and pair similarities) | `profile_blocking.py` |
 | `profile_500k_v8_train_labels.{json,log}` | same, on emeans-core 0.2.4 with GPU labels from the last training pass (`fit(labels="train")`) | `profile_blocking.py` |
+| `profile_500k_v9_single_normalize.{json,log}` | same, rows normalised once (`emeans_core.l2_normalize`), not again inside `cluster()` | `profile_blocking.py` |
 | `train_labels_{200k,500k}_gpu.{json,log}` | GPU `fit` time with float32 labels against training labels, 3 seeds each; planted pairs the blocked search misses with 0 and 2 neighbor clusters (emeans-core 0.2.4, emeans-rocm 0.2.16) | `compare_train_labels.py` |
 | `connected_pairs_{200k,500k}_{gpu,cpu}.{json,log}` | the streamed search (`blocked_pairs(all_pairs=False)`) against `emeans_core.connected_pairs` 0.2.4 on the same clustering: time (median of 3) and agreement of groups, pair counts, per-row bounds, listed pairs and planted pairs; shuffled rows | `compare_connected_pairs.py` |
 | `dense_pile_{cpu,gpu}.{json,log}` | same comparison on dense piles (3 000 to 9 000 near-identical rows, every pair similar): time and process peak memory, one process per run | `bench_dense_pile.py` |

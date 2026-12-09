@@ -1,0 +1,6 @@
+normalize             0.62 s   11.1 %
+cluster               2.57 s   46.0 %
+nearest_centroids     1.38 s   24.8 %
+cluster_lists         0.71 s   12.7 %
+verify_blocks         0.30 s    5.4 %
+total                 5.59 s   pairs 6026  comparisons 19,711,303
