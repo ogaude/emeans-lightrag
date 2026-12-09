@@ -258,7 +258,7 @@ def _common(p: argparse.ArgumentParser) -> None:
         "--threshold",
         type=float,
         default=0.95,
-        help="cosine similarity to merge (default 0.95, calibrated for bge-m3 names)",
+        help="cosine similarity at which two entities count as duplicates (default 0.95, for bge-m3 names)",
     )
     p.add_argument("--cross-type", action="store_true", help="allow merges across entity types")
     p.add_argument("--backend", choices=BACKENDS, default="auto", help="clustering backend (default auto)")
@@ -279,12 +279,12 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--name-embedding-func",
         help="'package.module:attr' embedding the names with another model than the rag's (any dimension); "
-        "the rag's own function is then only needed for --apply",
+        "the rag's own function is then only needed to apply a plan (dedup --apply)",
     )
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="emeans-lightrag", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="emeans-lightrag", description=__doc__.split("\n\n")[0].replace("``", ""))
     sub = parser.add_subparsers(dest="command", required=True)
 
     d = sub.add_parser("dedup", help="find (and optionally merge) near-duplicate entities")

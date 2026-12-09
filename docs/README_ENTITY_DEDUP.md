@@ -10,6 +10,9 @@
 > - The embedding function can also be given as `--embedding-func
 >   package.module:factory` (and `--name-embedding-func` for names only), so
 >   the `api` extra is not required.
+> - Groups: the default (streamed) search takes them from
+>   `emeans_core.connected_pairs` (emeans-core 0.2.5 and later) instead of a
+>   union-find of its own; the groups are the same.
 > - Import from `emeans_lightrag` instead of `lightrag.tools.entity_dedup`.
 
 # Entity Deduplication (embedding similarity)
@@ -26,7 +29,7 @@ the reviewed groups through `amerge_entities`.
   (or, with `--vectors stored`, embeds nothing).
 - Pairs above a strict cosine threshold (default `0.95`) are proposed.
   Entities of different `entity_type` are never grouped unless `--cross-type`.
-- Groups come from union-find over the accepted pairs. The kept name (the
+- Groups are the connected sets of the accepted pairs. The kept name (the
   merge target) is the member with the most chunk references, then the
   shortest name. Groups larger than `--max-group-size` (default 10) are
   flagged `needs_review` and are not applied unless asked for. Their plan entry
@@ -73,10 +76,12 @@ counts = await apply_plan(rag, plan, "dedup_log.jsonl")
 
 ## Choosing the threshold
 
-The threshold belongs to the embedding model. On one measured graph, 0.95 on
-bge-m3 entity names gave 91 % correct merges in a labelled sample, while
-another model (embeddinggemma) needed 0.98 for the same precision, because it
-scores any two names higher. Before applying with a new model, label a sample of the
+The threshold belongs to the embedding model. On one measured graph (20
+UltraDomain documents extracted by Qwen3.5-9B Q8_0; setup in the emeans-lightrag
+README, "Model-dependent results"), 0.95 on bge-m3 entity names gave 91 %
+(31/34) correct merges in a labelled sample, while another model
+(embeddinggemma-2) needed 0.98 for about the same precision (90 %, 52/58),
+because it scores any two names higher. Before applying with a new model, label a sample of the
 CSV around the threshold. `min_similarity` per group shows its weakest link.
 
 Names alone cannot tell numbered or ordinal siblings apart ("Table 10" /
@@ -108,7 +113,7 @@ Measurements and the choice of defaults:
   merge is not ordered against ingestion, so run `apply` while no ingestion
   is in progress.
 - Each group is logged as one JSON line (`done`, `skipped`, `failed`). A rerun
-  with the same log skips the groups already `done`. Before each merge the
+  with the same log skips the groups already `done` or `skipped`. Before each merge the
   sources are re-read from the graph: a source that no longer exists is left
   out, and a group with none left is logged `skipped`.
 - A merge cannot be undone by this tool. Keep the plan and the log.

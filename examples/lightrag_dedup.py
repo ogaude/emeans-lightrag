@@ -1,8 +1,10 @@
 """Find (and optionally merge) near-duplicate entities in an existing LightRAG working dir.
 
 Uses your own LightRAG construction, so any storage backend works. A dry run
-needs no LLM and no embedding calls; applying re-embeds each merged entity, so
-pass the same embedding function the working dir was built with.
+needs no LLM; it embeds each entity name once (``DedupConfig(vectors="stored")``
+reads the stored vectors instead and makes no embedding calls). Applying
+re-embeds each merged entity, so pass the same embedding function the working
+dir was built with.
 
     OPENAI_API_KEY=... python examples/lightrag_dedup.py ./rag_storage            # dry run
     OPENAI_API_KEY=... python examples/lightrag_dedup.py ./rag_storage --apply

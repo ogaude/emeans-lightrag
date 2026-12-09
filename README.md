@@ -170,10 +170,13 @@ v4 change is GPU-only).
 
 | entities | e-means GPU cluster / total | e-means CPU cluster / total | exhaustive CPU | exhaustive GPU |
 |---:|---:|---:|---:|---:|
-| 10 000 | 0.05 / **0.20** | 1.4 / 1.6 | 0.35 | 0.04 |
+| 10 000 | 0.05 / **0.20**¹ | 1.4 / 1.6 | 0.35 | 0.04² |
 | 50 000 | 0.15 / **0.32** | 5.6 / 7.3 | 8.5 | 0.67 |
 | 200 000 | 0.80 / **1.66** | 66 / 88 | ~137 (est.) | 10.4 |
 | 500 000 | 3.3 / **6.4** | 387 / 514 | ~850 (est.) | 66.0 |
+
+¹ From v3 (v4 gave 0.63 s, with GPU warm-up at that size). ² From
+[the first benchmark](benchmarks/results/blocking_rx9060xt.json), for the same reason.
 
 CPU columns use emeans-rocm's CPU path. With `faiss.contrib.e_means` (faiss
 1.16, the library the upstream port uses) the CPU totals were 0.61 / 6.9 / 101 s
@@ -221,8 +224,8 @@ same 6 026 pairs ([v6 logs](benchmarks/results/profile_500k_v6_highest.log),
 [high](benchmarks/results/profile_500k_v6_high.log)). The RX 9060 XT ignores
 the TF32 request, so this measures the extra check only. The GPU times in this
 section use the search that returns every pair (`blocked_pairs`, as `recall`
-does); `dedup` streams the same comparisons into groups instead, which has not
-been timed on the GPU at these sizes. If the GPU
+does); `dedup` streams the same comparisons into groups instead (timed at 500 000
+below, through `emeans_core.connected_pairs`). If the GPU
 verification fails (out of memory, driver error), it warns and is redone on
 the CPU. The vectors are copied to the GPU whole when they take at most a
 quarter of the free GPU memory (or at most 64 MB), otherwise block by block.
@@ -233,25 +236,28 @@ These tables predate the move to emeans-core. With it, the same profile at
 v7 included, called the e-means engine directly for the clustering. It now goes
 through `emeans_core.fit` with bf16 training and keeps the labels of the last
 training pass (`labels="train"`, emeans-core 0.2.2 and later) instead of
-labelling the rows again in float32: 2.6 s against 8.8 s at 500 000, and
-0.56 s against 1.54 s at 200 000 (median of 3 seeds). With 2 neighbor clusters
-(the default) the blocked search found every planted pair at or above 0.95
-either way; with none, the training labels missed 511 of 18 078 against 40
-([train_labels_500k_gpu.log](benchmarks/results/train_labels_500k_gpu.log),
+labelling the rows again in float32: 2.6 s against 8.7 s at 500 000 on
+emeans-core 0.2.5, and 0.56 s against 1.54 s at 200 000 on 0.2.4 (median of 3
+seeds). With 2 neighbor clusters (the default) the blocked search found every
+planted pair at or above 0.95 either way; with none, the training labels missed
+499 of 18 078 against 36 at 500 000
+([train_labels_500k_gpu_core025.log](benchmarks/results/train_labels_500k_gpu_core025.log),
 [200 000](benchmarks/results/train_labels_200k_gpu.log)). The whole profile at
 500 000 takes 5.9 s again, with the same 6 026 pairs
 ([v8](benchmarks/results/profile_500k_v8_train_labels.log)), and 5.6 s since the
 rows are normalised once instead of a second time inside the clustering
 ([v9](benchmarks/results/profile_500k_v9_single_normalize.log)), and 5.0 s with
-the per-cluster row lists built 3.5 times faster (0.20 s against 0.71 s)
+the per-cluster row lists built 3.6 times faster (0.20 s against 0.71 s)
 ([v10](benchmarks/results/profile_500k_v10_cluster_lists.log)), still 5.0 s on
 emeans-core 0.2.5, whose neighbor-cluster lookup on ROCm ranks by float64
 products at float16 cost (1.31 s)
 ([v11](benchmarks/results/profile_500k_v11_core025.log)). The search that keeps
 groups instead of every pair now calls `emeans_core.connected_pairs`: 2.82 s
-against 2.62 s for this package's own scan, same groups and pairs, at 500 000
+against 2.62 s for this package's former scan (commit fe81281), same groups
+and pairs, at 500 000
 ([connected_pairs_500k_gpu_core025.log](benchmarks/results/connected_pairs_500k_gpu_core025.log)),
-and on a pile of 9 000 near-identical rows among 18 000 1.19 s and 231 MB
+and on a pile of 9 000 near-identical rows among 18 000 (64-d, 4 clusters,
+1 neighbor cluster, peak memory of the process) 1.19 s and 231 MB
 against 2.45 s and 500 MB on the CPU, 0.73 s against 1.25 s on the GPU
 ([CPU](benchmarks/results/dense_pile_cpu_core025_switched.log) against
 [before](benchmarks/results/dense_pile_cpu_core025_before.log),
@@ -334,7 +340,10 @@ clustering time only, warm
 Recall is measured against an exhaustive search over the *same* vectors, so it
 describes the blocking, not the embedding model; another model would move the
 figures slightly, not the conclusion. 7 633 entity names from the corpus in
-section 2, threshold 0.90, 316 true pairs, current defaults (3 epochs, CPU)
+section 2, threshold 0.90, 316 true pairs, today's defaults (3 epochs, 2 neighbor
+clusters), recorded on 2026-12-02 on the CPU with `faiss.contrib.e_means`, before
+the move to emeans-core; not re-run on emeans-core 0.2.5, whose neighbor rule
+(own cluster plus the nearest others) can compare slightly different clusters
 ([recall_mix_names_3ep.json](benchmarks/results/recall_mix_names_3ep.json)):
 
 | entities per cluster | neighbor clusters | recall | comparisons vs exhaustive |
@@ -379,7 +388,7 @@ the CPU (e-means CPU, faiss 1.16; per-stage times in the `_3ep` plan files).
 | Extraction / answer / judge LLM | Qwen3.5-9B, GGUF `Q8_0` (9.8 GB) |
 | Embedding model | bge-m3, GGUF `f16`, 1 024-d, CLS pooling, used for chunks, entities, entity names and the reranker |
 | GPU | AMD Radeon RX 9060 XT 16 GB (gfx1200), all layers offloaded |
-| Chat server | llama.cpp `llama-server` 1.1.0-dev, commit `35002c6ef`, Unsloth ROCm build (bundles its own HIP runtime); `-ngl 99 -c 98304 -np 4 -fa on --jinja --reasoning-budget 0`: 4 parallel slots of 24 576 tokens, flash attention, the model's Jinja chat template, thinking disabled |
+| Chat server | llama.cpp `llama-server` 1.1.0-dev, commit `35002c6ef` (from `benchmarks/serve_local.sh`; the run did not log it), Unsloth ROCm build (bundles its own HIP runtime); `-ngl 99 -c 98304 -np 4 -fa on --jinja --reasoning-budget 0`: 4 parallel slots of 24 576 tokens, flash attention, the model's Jinja chat template, thinking disabled |
 | Embedding server | llama.cpp `llama-server`; `serve_local.sh` defaults to the same Unsloth build as the chat server, but which binary served this run was not logged; `-ngl 99 -c 8192 -b 8192 -ub 8192 --embedding --pooling cls` |
 | Sampling | llama-server defaults; LightRAG sends no temperature. Output capped at 4 096 tokens per call (`BENCH_LLM_MAX_TOKENS`); without the cap the model sometimes looped on LaTeX-heavy chunks (over 12 000 tokens: 12 445 in one call), so capped outputs are truncated: 112 of the 595 generations in the chat server log stopped at the cap ([logs/llama_chat_mix.log.gz](benchmarks/results/logs/llama_chat_mix.log.gz)) |
 | Throughput | not benchmarked; the chat server log shows about 24 tokens/s per slot (median, generations over 500 tokens) with 4 slots busy. Ingestion: part 2 took 2.2 h (8 053 s, [logs/ingest_mix_part2.log.gz](benchmarks/results/logs/ingest_mix_part2.log.gz)); part 1, interrupted, was not timed |
@@ -392,8 +401,8 @@ Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain
 
 #### Duplicates found
 
-The graph has **7 633 entities**. Merges proposed with name vectors, current
-defaults ([plans/plan_mix_names_*_3ep.json.gz](benchmarks/results/plans/),
+The graph has **7 633 entities**. Merges proposed with name vectors, today's
+defaults, recorded on 2026-12-02 before the move to emeans-core ([plans/plan_mix_names_*_3ep.json.gz](benchmarks/results/plans/),
 [plans_3ep.log](benchmarks/results/plans_3ep.log)):
 
 | threshold | merges proposed |
@@ -403,8 +412,8 @@ defaults ([plans/plan_mix_names_*_3ep.json.gz](benchmarks/results/plans/),
 | 0.92 | 186 |
 | 0.95 | 88 |
 
-With the stored name + description vectors instead, 393 of the 714 pairs
-above 0.88 (55 %) had identical descriptions ("Quarks" ~ "Gluons" at 0.975;
+With the stored name + description vectors instead (a 5-epoch plan, the
+default of the time), 393 of the 714 pairs above 0.88 (55 %) had identical descriptions ("Quarks" ~ "Gluons" at 0.975;
 [name_vs_stored_stats.json](benchmarks/results/name_vs_stored_stats.json)),
 which is why
 names are compared by default. How often this happens depends on the
@@ -458,8 +467,10 @@ threshold are an approximation of the plan at that threshold;
 | embeddinggemma-2 | 0.985 | 178 | 40/42 (95 %) |
 | embeddinggemma-2 | 0.99 | 119 | 28/29 (97 %) |
 
-Only 54-67 % of the bge-m3 merges are also proposed by embeddinggemma
-(bge-m3 0.88/0.92/0.95 against embeddinggemma 0.97/0.98/0.985). At a comparable number of merges
+Only 54-67 % of the bge-m3 merges (same source into the same target) are also
+proposed by embeddinggemma (bge-m3 0.88/0.92/0.95 against embeddinggemma
+0.97/0.98/0.985; 57-69 % counting any two names that share a group,
+[merge_overlap_mix.log](benchmarks/results/merge_overlap_mix.log)). At a comparable number of merges
 embeddinggemma was somewhat more precise here, on small samples
 labelled in one pass. The error types are the same with both: numbered or ordinal siblings
 (Humphrey (V)/(VI), Tom Baker 1930s/1960s pitcher, Antenucci15a/e) and

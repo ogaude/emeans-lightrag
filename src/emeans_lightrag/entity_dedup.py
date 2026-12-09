@@ -2,30 +2,31 @@
 
 LightRAG merges extracted entities only when their normalized names are equal,
 so spelling variants ("OpenAI" / "Open AI" / "OpenAI Inc.") stay separate
-nodes. This module proposes merge groups from the entity embeddings that the
-entity vector storage already holds, and applies them through
-``LightRAG.amerge_entities``.
+nodes. This module proposes merge groups from embeddings of the entity names
+(or, with ``vectors="stored"``, the vectors the entity vector storage already
+holds), and applies them through ``LightRAG.amerge_entities``.
 
 Pipeline:
 
 1. **Collect** every entity name from the graph storage (``iter_labels`` when
    the backend has it, else ``get_all_labels``), its type and chunk count from
-   the graph / chunk-tracking storage, and its vector from the entity vector
-   storage (``get_vectors_by_ids`` on ``"ent-" + md5(name)``). Entities without
-   a stored vector are reported and skipped.
+   the graph / chunk-tracking storage. By default each name is embedded once;
+   with ``vectors="stored"`` the vector is read from the entity vector storage
+   (``get_vectors_by_ids`` on ``"ent-" + md5(name)``) and entities without one
+   are reported and skipped.
 2. **Block** with e-means: cluster the unit-norm vectors into ``k`` clusters
    (default ``n / cluster_size``). Each entity is compared only with entities
    whose home cluster is its own or one of its ``neighbor_clusters`` nearest
    other clusters, which catches pairs that straddle a cluster boundary.
 3. **Verify** each candidate pair with the exact cosine similarity against
    ``threshold``. Pairs across entity types are dropped unless ``cross_type``.
-4. **Group** with union-find. The target of each group is the member with the
+4. **Group** the connected entities. The target of each group is the member with the
    most chunk references, then the shortest name, then the first name in sort
    order. Groups larger than ``max_group_size`` are reported with
    ``needs_review`` and not applied: single-linkage chains can join entities
-   that are not similar to each other. Steps 3-4 stream the verified pairs into
-   the union-find instead of storing them, so memory stays linear in the number
-   of entities even for piles of near-identical names; a ``needs_review`` group
+   that are not similar to each other. Steps 3-4 run in ``emeans_core.connected_pairs``,
+   which keeps groups and per-row bounds instead of every pair, so memory stays
+   linear in the number of entities even for piles of near-identical names; a ``needs_review`` group
    lists each member's most similar pair rather than every pair.
 5. **Apply** (opt-in) group by group with ``rag.amerge_entities``, appending
    one JSON line per group to a log; a rerun with the same log skips the
