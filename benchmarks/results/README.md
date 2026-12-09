@@ -30,6 +30,11 @@ cites the current ones.
 | `core_fit_500k_gpu.{json,log}`, `core_fit_50k_cpu.{json,log}` | `emeans_core.fit` against a direct e-means call (the GPU `direct` row: script at commit 4512d21) | `compare_core_fit.py` |
 | `core_recall_real_names.log` | blocking recall on the real names (bge-m3, all rows, types ignored), before (`old/`) and after the move to emeans-core | inline script, not kept (output only) |
 | `pile_memory_cpu.{json,log}` | peak memory of a plan with 0, 8 000 or 16 000 near-identical names among 40 000, streamed against all pairs kept (CPU) | `bench_pile_memory.py` |
+| `profile_500k_v11_core025.{json,log}` | same as v10 on emeans-core 0.2.5 (certified neighbor lookup on ROCm), neighbors chosen as the nearest clusters other than the row's own | `profile_blocking.py` |
+| `train_labels_500k_gpu_core025.{json,log}` | `train_labels_500k_gpu` again on emeans-core 0.2.5 with that neighbor rule | `compare_train_labels.py` |
+| `connected_pairs_500k_gpu_core025.{json,log}` | `connected_pairs_500k_gpu` again on emeans-core 0.2.5: this package's scan (commit fe81281) against `connected_pairs` | `compare_connected_pairs.py` (from fe81281) |
+| `dense_pile_{cpu,gpu}_core025_{before,switched}.{json,log}` | dense piles on emeans-core 0.2.5: `before` runs this package's scan (commit fe81281), `switched` the search through `connected_pairs`; both against `connected_pairs` called directly | `bench_dense_pile.py` |
+| `pile_memory_cpu_core025.{json,log}` | `pile_memory_cpu` again with the search through `connected_pairs` (0.2.5) | `bench_pile_memory.py` |
 | `tool_plan_cpu.{json,log}` | time and peak memory of a plan in the LightRAG port, before (`old`, every pair stored) and after (`new`) the streamed search, with and without a pile (CPU, 3 runs each, log shows the fastest) | `bench_tool_plan.py` |
 | `probe_variants_500k.log` | neighbor-cluster choice: float32/float16/bfloat16, topk vs argmax, agreement with float32 | inline script, not kept (output only) |
 | `epochs_rx9060xt.{json,log}` | e-means epochs vs k-means iterations, real names + synthetic 50k-500k | `bench_epochs.py` |

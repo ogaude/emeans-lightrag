@@ -1,0 +1,6 @@
+pile   3000  lightrag cpu    0.19 s  peak    218 MB (before search 66)  pairs 4,498,500
+pile   3000  core     cpu    0.18 s  peak    214 MB (before search 65)  pairs 4,498,500
+pile   6000  lightrag cpu    0.62 s  peak    223 MB (before search 87)  pairs 17,997,000
+pile   6000  core     cpu    0.59 s  peak    220 MB (before search 87)  pairs 17,997,000
+pile   9000  lightrag cpu    1.19 s  peak    231 MB (before search 90)  pairs 40,495,500
+pile   9000  core     cpu    1.19 s  peak    225 MB (before search 90)  pairs 40,495,500

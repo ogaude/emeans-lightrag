@@ -1,0 +1,6 @@
+pile   3000  lightrag gpu    0.62 s  peak   2008 MB (before search 1272)  pairs 4,498,500
+pile   3000  core     gpu    0.61 s  peak   2009 MB (before search 1274)  pairs 4,498,500
+pile   6000  lightrag gpu    0.69 s  peak   2031 MB (before search 1292)  pairs 17,997,000
+pile   6000  core     gpu    0.68 s  peak   2027 MB (before search 1291)  pairs 17,997,000
+pile   9000  lightrag gpu    0.73 s  peak   2038 MB (before search 1295)  pairs 40,495,500
+pile   9000  core     gpu    0.74 s  peak   2029 MB (before search 1293)  pairs 40,495,500

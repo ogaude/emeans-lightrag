@@ -74,10 +74,11 @@ How it works:
    are flagged `needs_review` and not applied. The plan lists every pair of the
    groups it applies; a `needs_review` group lists each member's most similar
    pair (`pairs_complete: false`), with min/max similarity over all its pairs.
-   Memory stays linear in the number of entities: with 8 000 near-identical
-   names among 40 000 (synthetic 64-d vectors, CPU, 1.2 M pairs), the process
-   peaks at 394 MB, against 920 MB when every pair is kept
-   ([pile_memory_cpu.log](benchmarks/results/pile_memory_cpu.log)).
+   The search is `emeans_core.connected_pairs` (0.2.5 and later), and memory
+   stays linear in the number of entities: with 8 000 near-identical names
+   among 40 000 (synthetic 64-d vectors, CPU, 1.1 M pairs), the process peaks
+   at 272 MB in 1.1 s, against 870 MB and 2.1 s when every pair is kept
+   ([pile_memory_cpu_core025.log](benchmarks/results/pile_memory_cpu_core025.log)).
 5. `--apply` calls `rag.amerge_entities(sources, target)` group by group (inside
    LightRAG's admin write gate) and logs one JSON line per group; a rerun skips
    what is done.
@@ -120,7 +121,7 @@ banner lists where this package differs:
 from lightrag import LightRAG, QueryParam
 from emeans_lightrag import EmeansDiversityReranker
 
-reranker = EmeansDiversityReranker(embedding_func)          # the same embedding_func LightRAG uses
+reranker = EmeansDiversityReranker(embedding_func)  # the same embedding_func LightRAG uses
 rag = LightRAG(..., embedding_func=embedding_func, rerank_model_func=reranker)
 await rag.aquery("...", param=QueryParam(mode="mix", enable_rerank=True))
 ```
@@ -243,7 +244,23 @@ either way; with none, the training labels missed 511 of 18 078 against 40
 rows are normalised once instead of a second time inside the clustering
 ([v9](benchmarks/results/profile_500k_v9_single_normalize.log)), and 5.0 s with
 the per-cluster row lists built 3.5 times faster (0.20 s against 0.71 s)
-([v10](benchmarks/results/profile_500k_v10_cluster_lists.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000
+([v10](benchmarks/results/profile_500k_v10_cluster_lists.log)), still 5.0 s on
+emeans-core 0.2.5, whose neighbor-cluster lookup on ROCm ranks by float64
+products at float16 cost (1.31 s)
+([v11](benchmarks/results/profile_500k_v11_core025.log)). The search that keeps
+groups instead of every pair now calls `emeans_core.connected_pairs`: 2.82 s
+against 2.62 s for this package's own scan, same groups and pairs, at 500 000
+([connected_pairs_500k_gpu_core025.log](benchmarks/results/connected_pairs_500k_gpu_core025.log)),
+and on a pile of 9 000 near-identical rows among 18 000 1.19 s and 231 MB
+against 2.45 s and 500 MB on the CPU, 0.73 s against 1.25 s on the GPU
+([CPU](benchmarks/results/dense_pile_cpu_core025_switched.log) against
+[before](benchmarks/results/dense_pile_cpu_core025_before.log),
+[GPU](benchmarks/results/dense_pile_gpu_core025_switched.log) against
+[before](benchmarks/results/dense_pile_gpu_core025_before.log)). A row is
+compared in its own cluster and the nearest clusters other than it, as
+`connected_pairs` picks them; with training labels and 2 neighbor clusters no
+planted pair was missed (0 of 18 078,
+[train_labels_500k_gpu_core025.log](benchmarks/results/train_labels_500k_gpu_core025.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000
 ([core_fit_50k_cpu.log](benchmarks/results/core_fit_50k_cpu.log)).
 
 The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in

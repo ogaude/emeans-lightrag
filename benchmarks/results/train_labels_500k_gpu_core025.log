@@ -1,0 +1,9 @@
+n 500000  k 50000  planted pairs >= 0.95: 6026
+labels fp32  seed  1234    8.73 s  (train 2.47, assign 6.15)  missed@0 9  missed@2 0 of 6026
+labels train seed  1234    2.59 s  (train 2.47, assign 0.00)  missed@0 142  missed@2 0 of 6026
+labels train seed     1    2.60 s  (train 2.48, assign 0.00)  missed@0 167  missed@2 0 of 6026
+labels fp32  seed     1    8.69 s  (train 2.48, assign 6.10)  missed@0 14  missed@2 0 of 6026
+labels fp32  seed     2    8.78 s  (train 2.48, assign 6.18)  missed@0 13  missed@2 0 of 6026
+labels train seed     2    2.62 s  (train 2.49, assign 0.00)  missed@0 190  missed@2 0 of 6026
+fp32  median 8.73 s  missed@0 36  missed@2 0 of 18078
+train median 2.60 s  missed@0 499  missed@2 0 of 18078

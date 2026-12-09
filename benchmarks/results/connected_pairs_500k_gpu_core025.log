@@ -1,0 +1,13 @@
+n 500000  k 50000  device gpu  planted pairs >= 0.95: 6026
+lightrag  median   2.62 s  (2.73, 2.62, 2.59)
+core      median   2.82 s  (2.86, 2.82, 2.80)
+  same_groups: True
+  pair_count: [6026, 6026]  [lightrag, core]
+  comparisons: [19681468, 10306282]  [lightrag, core]
+  paired_rows: [12052, 12052]  [lightrag, core]
+  max_abs_diff_highest: 1.1920928955078125e-07
+  max_abs_diff_lowest: 1.1920928955078125e-07
+  listed_pairs: [6026, 6026]  [lightrag, core]
+  listed_only_lightrag: 0
+  listed_only_core: 0
+  planted_missed: [0, 0]  [lightrag, core]
