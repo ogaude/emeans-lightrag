@@ -8,17 +8,12 @@ import tracemalloc
 import numpy as np
 import pytest
 
-from emeans_lightrag._backend import cluster, gpu_available, nearest_centroids
+from emeans_lightrag._backend import cluster, gpu_available
 from emeans_lightrag.entity_dedup import (
     DedupConfig,
     DedupPlan,
     EntityRecord,
-    _cluster_lists,
-    _Forest,
-    _scan_blocks,
-    _type_codes,
     _UnionFind,
-    _verify_blocks,
     blocked_pairs,
     build_groups,
     plan_from_vectors,
@@ -77,39 +72,26 @@ def test_plan_equals_all_pairs_path(seed, pile):
             assert all(new_best[k] == pytest.approx(v, abs=2e-6) for k, v in old_best.items())
 
 
-@pytest.mark.parametrize(("chunk", "max_elements"), [(1, 1), (64, 2000), (1 << 22, 1 << 27)])
-def test_scan_independent_of_chunking(chunk, max_elements):
-    x, types, cfg, _ = make(3, pile=True)
+@pytest.mark.parametrize("pile", [False, True])
+def test_components_match_all_pairs(pile):
+    """Same clustering: the streamed search finds the pairs, groups and bounds of the all-pairs path."""
+    x, types, cfg, _ = make(3, pile=pile)
     xn = x / np.linalg.norm(x, axis=1, keepdims=True)
     n = xn.shape[0]
-    k = cfg.resolve_k(n)
-    res = cluster(xn, k, backend="cpu", seed=0)
-    probes = nearest_centroids(xn, res.centroids, 3, device="cpu")
-    home, visitors = _cluster_lists(res.labels, probes, k)
-    codes = _type_codes(types, n)
-    visits = np.concatenate([res.labels.reshape(-1, 1), probes], axis=1).astype(np.int64)
-    pairs, comparisons = _verify_blocks(xn, home, visitors, cfg.threshold, codes)
-    scan = _scan_blocks(
-        xn, home, visitors, cfg.threshold, codes, res.labels, visits, chunk=chunk, max_elements=max_elements
-    )
-    assert scan.n_pairs == len(pairs) and scan.comparisons == comparisons
+    res = cluster(xn, cfg.resolve_k(n), backend="cpu", seed=0)
+    full = blocked_pairs(x, types, cfg, clustering=res)
+    scan = blocked_pairs(x, types, cfg, clustering=res, all_pairs=False)
+    assert scan.n_pairs == len(full.pairs) > 0
     uf = _UnionFind(n)
-    for i, j, _ in pairs:
+    for i, j, _ in full.pairs:
         uf.union(i, j)
-    want = np.array([uf.find(i) for i in range(n)])
-    assert np.array_equal(scan.roots, want)  # both hook every root under the smallest index
-
-
-def test_forest_matches_union_find():
-    rng = np.random.default_rng(0)
-    n = 500
-    forest, uf = _Forest(n), _UnionFind(n)
-    for _ in range(20):
-        a, b = rng.integers(0, n, 40), rng.integers(0, n, 40)
-        forest.union(a, b)
-        for i, j in zip(a.tolist(), b.tolist(), strict=True):
-            uf.union(i, j)
-    assert forest.find(np.arange(n)).tolist() == [uf.find(i) for i in range(n)]
+    assert np.array_equal(scan.components, [uf.find(i) for i in range(n)])  # lowest row of each group
+    hi = np.full(n, -np.inf)
+    lo = np.full(n, np.inf)
+    for i, j, s in full.pairs:
+        hi[[i, j]] = np.maximum(hi[[i, j]], s)
+        lo[[i, j]] = np.minimum(lo[[i, j]], s)
+    assert np.allclose(scan.row_max, hi, atol=2e-6) and np.allclose(scan.row_min, lo, atol=2e-6)
 
 
 def test_pile_memory_is_linear():

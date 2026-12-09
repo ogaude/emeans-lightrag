@@ -20,7 +20,6 @@ from emeans_lightrag._backend import ClusterResult, cluster, nearest_centroids  
 from emeans_lightrag.entity_dedup import (  # noqa: E402
     DedupConfig,
     _cluster_lists,
-    _scan_blocks,
     _verify_blocks,
     blocked_pairs,
 )
@@ -65,10 +64,6 @@ def data(n=3000, d=256, n_pairs=1200, seed=0):
     return x, res.labels, home, visitors, visits
 
 
-def scan_state(s):
-    return s.n_pairs, s.comparisons, s.roots.tolist(), s.best.tolist()
-
-
 @pytest.fixture
 def restore_precision():
     emeans_core.reset_backend_cache()  # forget which one-time warnings were logged
@@ -90,7 +85,6 @@ def round_products(monkeypatch, rounding):
 def test_reduced_precision_gives_the_float32_pairs(rounding, monkeypatch, restore_precision, caplog):
     x, labels, home, visitors, visits = data()
     want_pairs, want_cmp = _verify_blocks(x, home, visitors, THRESHOLD, None)
-    want = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits)
     assert len(want_pairs) > 100
     round_products(monkeypatch, rounding)
 
@@ -101,12 +95,25 @@ def test_reduced_precision_gives_the_float32_pairs(rounding, monkeypatch, restor
     torch.set_float32_matmul_precision("high")
     with caplog.at_level(logging.WARNING, logger="emeans_core"):
         got_pairs, got_cmp = _verify_blocks(x, home, visitors, THRESHOLD, None, device="gpu")
-        got = _scan_blocks(x, home, visitors, THRESHOLD, None, labels, visits, device="gpu")
     assert sum("reduced precision" in r.getMessage() for r in caplog.records) == 1
     assert [p[:2] for p in got_pairs] == [p[:2] for p in want_pairs] and got_cmp == want_cmp
     assert np.allclose([s for *_, s in got_pairs], [s for *_, s in want_pairs], atol=1e-6)
-    assert (got.n_pairs, got.comparisons) == (want.n_pairs, want.comparisons)
-    assert np.array_equal(got.roots, want.roots) and np.array_equal(got.best, want.best)
+
+
+@pytest.mark.gpu
+@needs_gpu
+@pytest.mark.parametrize("precision", ["highest", "high"])
+def test_streamed_search_gpu_equals_cpu(precision, restore_precision):
+    """``connected_pairs`` on the GPU (float16 neighbor choice) gives the CPU's groups and pairs."""
+    x, labels, *_ = data()
+    res = cluster(x, 30, backend="cpu", seed=0)
+    cfg = DedupConfig(threshold=THRESHOLD, k=30)
+    want = blocked_pairs(x, None, cfg, clustering=res, all_pairs=False)
+    torch.set_float32_matmul_precision(precision)
+    got = blocked_pairs(x, None, cfg, clustering=ClusterResult(res.labels, res.centroids, "gpu"), all_pairs=False)
+    assert want.n_pairs > 100 and got.n_pairs == want.n_pairs
+    assert np.array_equal(got.components, want.components)
+    assert [p[:2] for p in got.pairs] == [p[:2] for p in want.pairs]
     assert np.allclose(got.row_max, want.row_max, atol=1e-6)
     assert np.allclose(got.row_min, want.row_min, atol=1e-6)
 
@@ -117,16 +124,23 @@ def test_gpu_failure_falls_back_to_cpu(monkeypatch, caplog):
     cfg = DedupConfig(threshold=THRESHOLD, k=30)
     res = cluster(x, 30, backend="cpu", seed=0)
     real = emeans_core.BlockSimilarities
+    real_connected = emeans_core.connected_pairs
 
     def boom(x, threshold, *, device="cpu", **kwargs):
         if device != "cpu":
             raise RuntimeError("HIP out of memory")
         return real(x, threshold, device=device, **kwargs)
 
+    def boom_connected(x, threshold, *, device="cpu", **kwargs):
+        if device != "cpu":
+            raise RuntimeError("HIP out of memory")
+        return real_connected(x, threshold, device=device, **kwargs)
+
     emeans_core.reset_backend_cache()
     monkeypatch.setattr(ed, "gpu_available", lambda: True)
     monkeypatch.setattr(ed, "nearest_centroids", lambda x, c, m, device="auto": nearest_centroids(x, c, m, "cpu"))
     monkeypatch.setattr(emeans_core, "BlockSimilarities", boom)
+    monkeypatch.setattr(emeans_core, "connected_pairs", boom_connected)
     fake_gpu = ClusterResult(res.labels, res.centroids, "gpu")
     with caplog.at_level(logging.WARNING, logger="emeans_core"):
         for all_pairs in (True, False):

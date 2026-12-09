@@ -39,7 +39,6 @@ from __future__ import annotations
 
 import csv
 import hashlib
-import importlib
 import json
 import math
 import time
@@ -289,7 +288,7 @@ class PairSearch:
     n_pairs: int = -1
     """Pairs above the threshold found by blocking (``len(pairs)`` with ``all_pairs``)."""
     components: np.ndarray | None = None
-    """Without ``all_pairs``: union-find root of every row (the row itself when unpaired)."""
+    """Without ``all_pairs``: the lowest row of every row's group (the row itself when unpaired)."""
     row_min: np.ndarray | None = None
     """Without ``all_pairs``: lowest pair similarity of every row (``+inf`` when unpaired)."""
     row_max: np.ndarray | None = None
@@ -318,11 +317,13 @@ def blocked_pairs(
     several thresholds.
 
     With ``all_pairs`` (default) every pair is returned. Without it, memory stays
-    linear in the number of entities: the search keeps connected components and
-    per-row similarity bounds instead of pairs, and ``pairs`` holds every pair of
-    the components up to ``config.max_group_size`` members plus each member's
-    most similar pair for larger components (``n_pairs`` still counts them all).
-    A pile of m near-identical entities otherwise stores about m²/2 pairs.
+    linear in the number of entities: ``emeans_core.connected_pairs`` keeps connected
+    components and per-row similarity bounds instead of pairs, and ``pairs`` holds
+    every pair of the components up to ``config.max_group_size`` members plus each
+    member's most similar pair for larger components (``n_pairs`` still counts them
+    all). A pile of m near-identical entities otherwise stores about m²/2 pairs.
+    ``n_comparisons`` then counts distinct pairs compared; with ``all_pairs`` it counts
+    a pair once for each cluster it is compared in.
     """
     x = emeans_core.l2_normalize(vectors, zero_rows="keep")
     n = x.shape[0]
@@ -341,26 +342,28 @@ def blocked_pairs(
         )
     if clustering is None:
         clustering = cluster(x, k, backend=config.backend, seed=config.seed, nepochs=config.nepochs, normalized=True)
-    labels = clustering.labels
     k = clustering.centroids.shape[0]
     codes = None if config.cross_type else _type_codes(types, n)
-
-    m = min(k, 1 + max(0, config.neighbor_clusters))
-    probes = (
-        nearest_centroids(x, clustering.centroids, m, device="gpu" if clustering.backend == "gpu" else "cpu")
-        if m > 1
-        else labels.reshape(-1, 1)
-    )
-    home, visitors = _cluster_lists(labels, probes, k)
-    visits = np.concatenate([labels.reshape(-1, 1), probes], axis=1).astype(np.int64)
+    if all_pairs:
+        labels = clustering.labels
+        m = min(k - 1, max(0, config.neighbor_clusters))
+        probes = labels.reshape(-1, 1)
+        if m > 0:
+            # The m nearest clusters other than the row's own, as emeans_core.connected_pairs
+            # picks them: with training labels a row's own cluster need not be among its nearest.
+            near = nearest_centroids(
+                x, clustering.centroids, m + 1, device="gpu" if clustering.backend == "gpu" else "cpu"
+            )
+            other = near != labels[:, None]
+            picked = np.take_along_axis(near, np.argsort(~other, axis=1, kind="stable")[:, :m], axis=1)
+            probes = np.where(np.arange(m)[None, :] < other.sum(axis=1)[:, None], picked, labels[:, None])
+        home, visitors = _cluster_lists(labels, probes, k)
 
     def search(device: str) -> PairSearch:
         if all_pairs:
             pairs, comparisons = _verify_blocks(x, home, visitors, config.threshold, codes, device=device)
             return PairSearch(pairs, comparisons, clustering, k, len(pairs))
-        scan = _scan_blocks(x, home, visitors, config.threshold, codes, labels, visits, device=device)
-        pairs = _listed_pairs(x, scan, config.threshold, codes, labels, visits, config.max_group_size)
-        return PairSearch(pairs, scan.comparisons, clustering, k, scan.n_pairs, scan.roots, scan.row_min, scan.row_max)
+        return _connected_search(vectors, None if codes is None else types, config, clustering, device)
 
     if clustering.backend == "gpu" and gpu_available():
         try:
@@ -370,6 +373,54 @@ def blocked_pairs(
                 "lightrag-gpu-pairs", "GPU pair check failed (%s: %s); redone on the CPU.", type(exc).__name__, exc
             )
     return search("cpu")
+
+
+def _connected_search(
+    x: np.ndarray,
+    types: Sequence[str] | None,
+    config: DedupConfig,
+    clustering: ClusterResult,
+    device: str,
+) -> PairSearch:
+    """Groups, per-row bounds and listed pairs from ``emeans_core.connected_pairs``, memory linear in the rows.
+
+    ``x`` is the raw vectors: ``connected_pairs`` normalises them itself, and
+    normalising unit rows again changes their last bits, which can change the
+    neighbour clusters of near-tied rows.
+
+    Rows are compared within their cluster and their ``neighbor_clusters`` nearest
+    other clusters (chosen in float16 on the GPU). ``pairs`` holds every pair of
+    the groups up to ``config.max_group_size`` rows, and each paired row's most
+    similar pair in larger groups.
+    """
+    k = clustering.centroids.shape[0]
+    out = emeans_core.connected_pairs(
+        x,
+        config.threshold,
+        blocking=(clustering.labels, clustering.centroids),
+        neighbor_clusters=min(max(0, config.neighbor_clusters), k - 1),
+        neighbor_precision="fp16" if device == "gpu" else "fp32",
+        types=None if types is None else list(types),
+        list_pairs_up_to=config.max_group_size,
+        zero_rows="keep",
+        device=device,
+    )
+    found: dict[tuple[int, int], float] = {(int(i), int(j)): float(v) for i, j, v in zip(*out.pairs, strict=True)}
+    paired = np.flatnonzero(out.partner >= 0)
+    size = np.bincount(out.group[paired], minlength=out.group.size)
+    for i in paired[size[out.group[paired]] > config.max_group_size].tolist():
+        j = int(out.partner[i])
+        found.setdefault((min(i, j), max(i, j)), float(out.highest[i]))
+    return PairSearch(
+        [(i, j, v) for (i, j), v in sorted(found.items())],
+        int(out.comparisons),
+        clustering,
+        k,
+        int(out.pair_count),
+        out.group,
+        np.where(np.isnan(out.lowest), np.inf, out.lowest).astype(np.float32),
+        np.where(np.isnan(out.highest), -np.inf, out.highest).astype(np.float32),
+    )
 
 
 def _cluster_lists(labels: np.ndarray, probes: np.ndarray, k: int) -> tuple[list[np.ndarray], list[np.ndarray]]:
@@ -490,220 +541,6 @@ def _padded_groups(
             yield _pad([blocks_v[c] for c in group], vmax), _pad([blocks_h[c] for c in group], hmax)
 
     return comparisons, groups()
-
-
-class _Forest:
-    """Union-find over row indices, merged in vectorised batches of edges."""
-
-    def __init__(self, n: int) -> None:
-        self.parent = np.arange(n, dtype=np.int64)
-
-    def find(self, idx: np.ndarray) -> np.ndarray:
-        root = self.parent[idx]
-        while True:
-            up = self.parent[root]
-            if np.array_equal(up, root):
-                break
-            root = up
-        self.parent[idx] = root  # path compression for the rows asked about
-        return root
-
-    def union(self, a: np.ndarray, b: np.ndarray) -> None:
-        while a.size:
-            ra, rb = self.find(a), self.find(b)
-            differ = ra != rb
-            if not differ.any():
-                return
-            a, b, ra, rb = a[differ], b[differ], ra[differ], rb[differ]
-            # Every root hooks under the smallest root it shares an edge with; repeat until stable.
-            np.minimum.at(self.parent, np.maximum(ra, rb), np.minimum(ra, rb))
-
-
-@dataclass
-class _Scan:
-    roots: np.ndarray  # component root of every row (the row itself when unpaired)
-    row_min: np.ndarray  # lowest pair similarity of every row, +inf when unpaired
-    row_max: np.ndarray  # highest pair similarity of every row, -inf when unpaired
-    best: np.ndarray  # the partner of row_max, -1 when unpaired
-    n_pairs: int
-    comparisons: int
-
-
-_SCAN_CHUNK = 1 << 22
-"""Similarities per chunk in :func:`_scan_blocks`: bounds the edge and index arrays of one step."""
-
-
-def _keep_best(row_max: np.ndarray, best: np.ndarray, rows: np.ndarray, vals: np.ndarray, partners: np.ndarray) -> None:
-    """Raise ``row_max`` / ``best`` with candidate (row, similarity, partner) triples.
-
-    Higher similarity wins, then the lower partner index, whatever the order the
-    candidates arrive in.
-    """
-    if rows.size == 0:
-        return
-    order = np.lexsort((partners, -vals, rows))
-    rows, vals, partners = rows[order], vals[order], partners[order]
-    first = np.ones(rows.size, dtype=bool)
-    first[1:] = rows[1:] != rows[:-1]
-    rows, vals, partners = rows[first], vals[first], partners[first]
-    cur, cur_p = row_max[rows], best[rows]
-    better = (vals > cur) | ((vals == cur) & (partners < cur_p))
-    row_max[rows[better]] = vals[better]
-    best[rows[better]] = partners[better]
-
-
-def _scan_blocks(
-    x: np.ndarray,
-    home: Sequence[np.ndarray],
-    visitors: Sequence[np.ndarray],
-    threshold: float,
-    codes: np.ndarray | None,
-    labels: np.ndarray,
-    visits: np.ndarray,
-    device: str = "cpu",
-    max_elements: int = 1 << 27,
-    chunk: int = _SCAN_CHUNK,
-) -> _Scan:
-    """The pairs :func:`_verify_blocks` finds, reduced on the fly to what grouping needs.
-
-    Same blocks and the same test (similarity >= ``threshold``, not the row
-    itself, same type unless ``codes`` is None), but no pair is stored: each block
-    is processed in chunks of at most ``chunk`` similarities, which update a
-    union-find, the per-row min/max similarity and best partner, and the count of
-    distinct pairs. Memory is linear in the rows, so a pile of near-identical
-    rows costs time for its comparisons but no quadratic list of pairs.
-
-    ``visits`` holds each row's home cluster and probed clusters. A pair met in
-    cluster ``labels[h]`` with ``v`` visiting is met a second time, with the roles
-    swapped, exactly when ``labels[v]`` is among ``h``'s visits; it is counted
-    once, in the orientation with the lower visitor index when both exist.
-    """
-    n = x.shape[0]
-    comparisons, groups = _padded_groups(home, visitors, x.shape[1], max_elements)
-    forest = _Forest(n)
-    row_min = np.full(n, np.inf, dtype=np.float32)
-    row_max = np.full(n, -np.inf, dtype=np.float32)
-    best = np.full(n, -1, dtype=np.int64)
-    n_pairs = 0
-
-    block_sims = _similarities(x, threshold, device)
-    torch = importlib.import_module("torch") if device == "gpu" else None
-
-    for vi_all, hi in groups:
-        n_b, n_h = hi.shape
-        h_ok = hi >= 0
-        hc = np.maximum(hi, 0)
-        lab_h = labels[hc]
-        # Home-side reductions accumulate over the visitor chunks of this group.
-        h_max = np.full(hi.shape, -np.inf, dtype=np.float32)
-        h_arg = np.full(hi.shape, -1, dtype=np.int64)
-        h_min = np.full(hi.shape, np.inf, dtype=np.float32)
-        step = max(1, chunk // max(1, n_b * n_h))
-        for v0 in range(0, vi_all.shape[1], step):
-            vi = vi_all[:, v0 : v0 + step]
-            vc = np.maximum(vi, 0)
-            ok = (vi >= 0)[:, :, None] & h_ok[:, None, :] & (vi[:, :, None] != hi[:, None, :])
-            if codes is not None:
-                ok &= codes[vc][:, :, None] == codes[hc][:, None, :]
-            lower = vi[:, :, None] < hi[:, None, :]
-            foreign = labels[vc][:, :, None] != lab_h[:, None, :]
-            sims = block_sims.similarities(vi, hi)
-            if torch is not None:
-                dev = sims.device
-                hit = (sims >= threshold) & torch.from_numpy(ok).to(dev)
-                lo = torch.where(hit, sims, torch.full_like(sims, np.inf))
-                hi_s = torch.where(hit, sims, torch.full_like(sims, -np.inf))
-                v_max, v_arg = (t.cpu().numpy() for t in hi_s.max(dim=2))
-                c_max, c_arg = (t.cpu().numpy() for t in hi_s.max(dim=1))
-                v_min = lo.min(dim=2).values.cpu().numpy()
-                c_min = lo.min(dim=1).values.cpu().numpy()
-                lower_t = torch.from_numpy(lower).to(dev)
-                n_pairs += int((hit & lower_t).sum())
-                check = hit & ~lower_t & torch.from_numpy(foreign).to(dev)
-                cb, cr, cc = (t.cpu().numpy() for t in torch.nonzero(check, as_tuple=True))
-            else:
-                hit = (sims >= threshold) & ok
-                hi_s = np.where(hit, sims, np.float32(-np.inf))
-                lo = np.where(hit, sims, np.float32(np.inf))
-                v_arg, c_arg = hi_s.argmax(axis=2), hi_s.argmax(axis=1)
-                v_max, c_max = hi_s.max(axis=2), hi_s.max(axis=1)
-                v_min, c_min = lo.min(axis=2), lo.min(axis=1)
-                n_pairs += int(np.count_nonzero(hit & lower))
-                cb, cr, cc = np.nonzero(hit & ~lower & foreign)
-            # Higher visitor index, different home clusters: counted unless met the other way round.
-            if cb.size:
-                vv, hh = vi[cb, cr], hi[cb, cc]
-                n_pairs += int(np.count_nonzero(~(visits[hh] == labels[vv][:, None]).any(axis=1)))
-            # Visitor side: per-row bounds and best partner.
-            got = v_max > -np.inf
-            _keep_best(
-                row_max, best, vi[got], v_max[got].astype(np.float32), np.take_along_axis(hi, v_arg, axis=1)[got]
-            )
-            np.minimum.at(row_min, vi[got], v_min[got].astype(np.float32))
-            # Home side: accumulate, applied after the last chunk.
-            better = c_max > h_max
-            h_max = np.where(better, c_max, h_max).astype(np.float32)
-            h_arg = np.where(better, np.take_along_axis(vi, c_arg, axis=1), h_arg)
-            h_min = np.minimum(h_min, c_min).astype(np.float32)
-            # Union the pairs that join two components; roots are refreshed for every chunk.
-            if got.any():
-                rv = np.where(vi >= 0, forest.find(vc), -1)
-                rh = np.where(h_ok, forest.find(hc), -2)
-                join = rv[:, :, None] != rh[:, None, :]
-                if torch is not None:
-                    eb, er, ec = (
-                        t.cpu().numpy() for t in torch.nonzero(hit & torch.from_numpy(join).to(dev), as_tuple=True)
-                    )
-                else:
-                    eb, er, ec = np.nonzero(hit & join)
-                forest.union(vi[eb, er], hi[eb, ec])
-        got = h_max > -np.inf
-        _keep_best(row_max, best, hi[got], h_max[got], h_arg[got])
-        np.minimum.at(row_min, hi[got], h_min[got])
-
-    roots = forest.find(np.arange(n, dtype=np.int64))
-    return _Scan(roots, row_min, row_max, best, n_pairs, comparisons)
-
-
-def _listed_pairs(
-    x: np.ndarray,
-    scan: _Scan,
-    threshold: float,
-    codes: np.ndarray | None,
-    labels: np.ndarray,
-    visits: np.ndarray,
-    max_group_size: int,
-) -> list[tuple[int, int, float]]:
-    """Pairs to list: all pairs of components up to ``max_group_size`` members,
-    each member's most similar pair for larger ones.
-
-    For a small component its pairs are recomputed exactly among its members,
-    restricted to the pairs blocking compares (one row visits the other's home
-    cluster) and to the same type unless ``codes`` is None: the pairs
-    :func:`_verify_blocks` returns for those rows.
-    """
-    paired = np.flatnonzero(scan.row_max > -np.inf)
-    if paired.size == 0:
-        return []
-    order = paired[np.argsort(scan.roots[paired], kind="stable")]
-    cuts = np.flatnonzero(np.diff(scan.roots[order])) + 1
-    found: dict[tuple[int, int], float] = {}
-    for members in np.split(order, cuts):
-        if members.size <= max_group_size:
-            sims = x[members] @ x[members].T
-            seen = (visits[members][:, :, None] == labels[members][None, None, :]).any(axis=1)
-            keep = (seen | seen.T) & (sims >= threshold)
-            if codes is not None:
-                keep &= codes[members][:, None] == codes[members][None, :]
-            a, b = np.nonzero(np.triu(keep, 1))
-            for i, j, s in zip(members[a].tolist(), members[b].tolist(), sims[a, b].tolist(), strict=True):
-                found[(min(i, j), max(i, j))] = float(s)
-        else:
-            for i, j, s in zip(
-                members.tolist(), scan.best[members].tolist(), scan.row_max[members].tolist(), strict=True
-            ):
-                found.setdefault((min(i, j), max(i, j)), float(s))
-    return [(i, j, s) for (i, j), s in sorted(found.items())]
 
 
 def exhaustive_pairs(
