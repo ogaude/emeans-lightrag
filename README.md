@@ -36,7 +36,7 @@ pip install --index-url https://stable.repo.amd.com/rocm/whl-next/ "torch[device
 pip install "emeans-lightrag[gpu]"
 ```
 
-Requires Python >= 3.11 and `lightrag-hku >= 1.4.9` (the test suite passes with 1.4.16 and 1.5.8).
+Requires Python >= 3.11 and `lightrag-hku >= 1.4.10` (the test suite passes with 1.4.10, 1.4.16 and 1.5.8; 1.4.9 does not declare its `httpx` dependency).
 
 | Backend | When `auto` picks it | Library |
 |---|---|---|
