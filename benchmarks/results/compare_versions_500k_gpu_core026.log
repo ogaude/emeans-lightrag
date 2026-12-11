@@ -1,0 +1,10 @@
+before  groups 3.36 s (3.36, 3.36, 3.37, 3.39, 3.35)  pairs 2.44 s (2.47, 2.42, 2.44, 2.43, 2.45)
+after   groups 3.11 s (3.11, 3.06, 3.03, 3.12, 3.12)  pairs 2.66 s (2.65, 2.69, 2.67, 2.66, 2.66)
+after   groups 3.17 s (3.15, 3.16, 3.21, 3.17, 3.17)  pairs 2.75 s (2.78, 2.74, 2.74, 2.75, 2.79)
+before  groups 3.40 s (3.40, 3.42, 3.44, 3.40, 3.40)  pairs 2.48 s (2.48, 2.48, 2.48, 2.46, 2.46)
+before  groups 3.50 s (3.50, 3.50, 3.49, 3.51, 3.53)  pairs 2.50 s (2.53, 2.50, 2.55, 2.48, 2.50)
+after   groups 3.14 s (3.17, 3.12, 3.12, 3.14, 3.17)  pairs 2.75 s (2.76, 2.79, 2.75, 2.73, 2.73)
+after   groups 3.13 s (3.06, 3.13, 3.16, 3.10, 3.13)  pairs 2.72 s (2.70, 2.72, 2.77, 2.74, 2.71)
+before  groups 3.42 s (3.42, 3.43, 3.40, 3.39, 3.43)  pairs 2.47 s (2.47, 2.51, 2.45, 2.45, 2.51)
+groups: medians of the 4 processes: before 3.36-3.50 s  after 3.11-3.17 s; identical pairs and counts: True
+pairs: medians of the 4 processes: before 2.44-2.50 s  after 2.66-2.75 s; identical pairs and counts: True

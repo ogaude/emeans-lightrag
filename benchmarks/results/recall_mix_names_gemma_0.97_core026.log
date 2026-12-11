@@ -1,0 +1,10 @@
+== gemma_0.97, threshold 0.97, 3 epochs (defaults), emeans-core 0.2.6
+entities: 7633, threshold 0.97, sample 7633, backend cpu
+cluster_size      k nbrs  recall   true  comparisons    frac cluster_s
+          10    764    0   0.953    444      152,273   0.005     0.755
+          10    764    2   1.000    444      538,002   0.018     0.755
+          10    764    4   1.000    444      972,466   0.033     0.755
+          50    153    0   0.935    444      685,129   0.024     0.439
+          50    153    2   0.995    444    2,368,508   0.081     0.439
+          50    153    4   1.000    444    4,200,814   0.144     0.439
+report: benchmarks/results/recall_mix_names_gemma_0.97_core026.json

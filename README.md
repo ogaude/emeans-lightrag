@@ -75,11 +75,11 @@ How it works:
    are flagged `needs_review` and not applied. The plan lists every pair of the
    groups it applies; a `needs_review` group lists each member's most similar
    pair (`pairs_complete: false`), with min/max similarity over all its pairs.
-   The search is `emeans_core.connected_pairs` (0.2.5 and later), and memory
+   The search is `emeans_core.connected_pairs` (0.2.6 and later), and memory
    stays linear in the number of entities: with 8 000 near-identical names
    among 40 000 (synthetic 64-d vectors, CPU, 1.1 M pairs), the process peaks
-   at 272 MB in 1.1 s, against 870 MB and 2.1 s when every pair is kept
-   ([pile_memory_cpu_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/pile_memory_cpu_core025.log)).
+   at 260 MB in 1.1 s, against 872 MB and 2.3 s when every pair is kept
+   ([pile_memory_cpu_core026.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/pile_memory_cpu_core026.log)).
 5. `--apply` calls `rag.amerge_entities(sources, target)` group by group (inside
    LightRAG's admin write gate on lightrag-hku 1.5 and later) and logs one JSON line per group; a rerun skips
    the groups already done or skipped.
@@ -269,7 +269,24 @@ against 2.45 s and 500 MB on the CPU, 0.73 s against 1.25 s on the GPU
 compared in its own cluster and the nearest clusters other than it, as
 `connected_pairs` picks them; with training labels and 2 neighbor clusters no
 planted pair was missed (0 of 18 078,
-[train_labels_500k_gpu_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/train_labels_500k_gpu_core025.log)). On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000,
+[train_labels_500k_gpu_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/train_labels_500k_gpu_core025.log)).
+
+On emeans-core 0.2.6 the rows are normalised once for the whole search
+(`connected_pairs(unit_rows=True)`), and the search that returns every pair gets
+its neighbor clusters from `emeans_core.find_probes`. Against the previous commit
+(a2dfb40) on the same 0.2.6, at 500 000 rows on the GPU with the clustering not
+timed, the search `dedup` uses went from 3.41 s to 3.13 s, and the one `recall`
+uses from 2.47 s to 2.74 s: it is slower (median of 4 processes each, alternating;
+the pairs and comparison counts are identical,
+[compare_versions_500k_gpu_core026.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/compare_versions_500k_gpu_core026.log)).
+The whole profile takes 5.3 s; its neighbor step (1.67 s) now also leaves out each
+row's own cluster, which v11 did not time
+([v12](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/profile_500k_v12_core026.log)).
+The pile of 9 000 rows takes 1.20 s and 226 MB on the CPU and 0.76 s on the GPU
+([CPU](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/dense_pile_cpu_core026.log),
+[GPU](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/dense_pile_gpu_core026.log)).
+
+On the CPU `emeans_core.fit` took 7.6 s against 7.0 s for a direct call at 50 000,
 on emeans-core 0.2.0 ([core_fit_50k_cpu.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/core_fit_50k_cpu.log)).
 
 The first defaults (`k = n / 50`, per-cluster loop) took 7.0 s at 500 000 in
@@ -349,7 +366,8 @@ describes the blocking, not the embedding model; another model would move the
 figures slightly, not the conclusion. 7 633 entity names from the corpus in
 section 2, threshold 0.90, 316 true pairs, the defaults (3 epochs, 2 neighbor
 clusters), on the CPU with emeans-core 0.2.5
-([recall_mix_names_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/recall_mix_names_core025.log)):
+([recall_mix_names_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/recall_mix_names_core025.log);
+the same on [0.2.6](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/recall_mix_names_core026.log)):
 
 | entities per cluster | neighbor clusters | recall | comparisons vs exhaustive |
 |---:|---:|---:|---:|
@@ -420,7 +438,8 @@ Commands: `benchmarks/serve_local.sh chat|embed`, `benchmarks/ingest_ultradomain
 
 The graph has **7 633 entities**. Merges proposed with name vectors, the
 defaults, emeans-core 0.2.5 ([plans/plan_mix_names_*_core025.json.gz](https://github.com/ogaude/emeans-lightrag/tree/main/benchmarks/results/plans/),
-[plans_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/plans_core025.log); the 3-epoch plans of
+[plans_core025.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/plans_core025.log); the same plans on 0.2.6,
+[plans_core026.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/plans_core026.log); the 3-epoch plans of
 2026-12-02, before emeans-core, proposed 418 and 286 at 0.88 and 0.90,
 [plans_3ep.log](https://github.com/ogaude/emeans-lightrag/blob/main/benchmarks/results/plans_3ep.log)):
 

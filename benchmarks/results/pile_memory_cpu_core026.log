@@ -1,0 +1,6 @@
+n 40000  pile      0  stream       1.0 s  peak    215 MB  pairs         0  groups 0
+n 40000  pile      0  all-pairs    0.9 s  peak    221 MB  pairs         0  groups 0
+n 40000  pile   8000  stream       1.1 s  peak    260 MB  pairs 1,148,328  groups 1
+n 40000  pile   8000  all-pairs    2.3 s  peak    872 MB  pairs 1,148,328  groups 1
+n 40000  pile  16000  stream       1.1 s  peak    258 MB  pairs 1,510,748  groups 1
+n 40000  pile  16000  all-pairs    2.5 s  peak    684 MB  pairs 1,510,748  groups 1

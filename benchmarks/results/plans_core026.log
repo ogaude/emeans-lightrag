@@ -1,0 +1,11 @@
+real-graph plans on emeans-core 0.2.6 (defaults, CPU), compared with the _core025 plans; timings and cluster_detail left out
+plan_mix_0.88: pairs 714, groups 378, merges 492, comparisons 84103; differing fields from 0.2.5: none
+plan_mix_gemma_0.975: pairs 346, groups 264, merges 310, comparisons 161072; differing fields from 0.2.5: none
+plan_mix_gemma_0.97: pairs 444, groups 322, merges 388, comparisons 161072; differing fields from 0.2.5: none
+plan_mix_gemma_0.985: pairs 188, groups 162, merges 178, comparisons 161072; differing fields from 0.2.5: none
+plan_mix_gemma_0.98: pairs 263, groups 212, merges 240, comparisons 161072; differing fields from 0.2.5: none
+plan_mix_gemma_0.99: pairs 121, groups 115, merges 119, comparisons 161072; differing fields from 0.2.5: none
+plan_mix_names_0.88: pairs 467, groups 325, merges 416, comparisons 134940; differing fields from 0.2.5: none
+plan_mix_names_0.90: pairs 314, groups 242, merges 285, comparisons 134940; differing fields from 0.2.5: none
+plan_mix_names_0.92: pairs 194, groups 169, merges 186, comparisons 134940; differing fields from 0.2.5: none
+plan_mix_names_0.95: pairs 89, groups 84, merges 88, comparisons 134940; differing fields from 0.2.5: none

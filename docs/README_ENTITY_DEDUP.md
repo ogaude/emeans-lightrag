@@ -11,7 +11,7 @@
 >   package.module:factory` (and `--name-embedding-func` for names only), so
 >   the `api` extra is not required.
 > - Groups: the default (streamed) search takes them from
->   `emeans_core.connected_pairs` (emeans-core 0.2.5 and later) instead of a
+>   `emeans_core.connected_pairs` (emeans-core 0.2.6 and later) instead of a
 >   union-find of its own; the groups are the same.
 > - Import from `emeans_lightrag` instead of `lightrag.tools.entity_dedup`.
 

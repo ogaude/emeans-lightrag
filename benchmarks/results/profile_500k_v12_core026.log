@@ -1,0 +1,6 @@
+normalize             0.56 s   10.5 %
+cluster               2.59 s   48.9 %
+find_probes           1.67 s   31.5 %
+cluster_lists         0.19 s    3.6 %
+verify_blocks         0.29 s    5.5 %
+total                 5.30 s   pairs 6026  comparisons 19,711,240

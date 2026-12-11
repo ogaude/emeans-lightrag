@@ -28,7 +28,7 @@ First release.
 - `EmeansDiversityReranker` for LightRAG's `rerank_model_func`: clusters the retrieved chunks and
   keeps the most relevant chunk per cluster.
 - Clustering, neighbor-cluster lookup, pair search and grouping through
-  [emeans-core](https://pypi.org/project/emeans-core/) 0.2.5 or later, on the CPU (faiss) or,
+  [emeans-core](https://pypi.org/project/emeans-core/) 0.2.6 or later, on the CPU (faiss) or,
   with the `gpu` extra and a GPU build of PyTorch, on AMD ROCm or NVIDIA GPUs.
 - Recorded benchmarks behind every number in the README, with their scripts, in
   [benchmarks/](https://github.com/ogaude/emeans-lightrag/tree/main/benchmarks).
