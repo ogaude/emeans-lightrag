@@ -53,7 +53,7 @@ from typing import Any
 import emeans_core
 import numpy as np
 
-from ._backend import ClusterResult, cluster, gpu_available, nearest_centroids
+from ._backend import ClusterResult, cluster, gpu_available
 
 GRAPH_FIELD_SEP = "<SEP>"
 
@@ -347,26 +347,24 @@ def blocked_pairs(
         clustering = cluster(x, k, backend=config.backend, seed=config.seed, nepochs=config.nepochs, normalized=True)
     k = clustering.centroids.shape[0]
     codes = None if config.cross_type else _type_codes(types, n)
-    if all_pairs:
-        labels = clustering.labels
-        m = min(k - 1, max(0, config.neighbor_clusters))
-        probes = labels.reshape(-1, 1)
-        if m > 0:
-            # The m nearest clusters other than the row's own, as emeans_core.connected_pairs
-            # picks them: with training labels a row's own cluster need not be among its nearest.
-            near = nearest_centroids(
-                x, clustering.centroids, m + 1, device="gpu" if clustering.backend == "gpu" else "cpu"
-            )
-            other = near != labels[:, None]
-            picked = np.take_along_axis(near, np.argsort(~other, axis=1, kind="stable")[:, :m], axis=1)
-            probes = np.where(np.arange(m)[None, :] < other.sum(axis=1)[:, None], picked, labels[:, None])
-        home, visitors = _cluster_lists(labels, probes, k)
 
     def search(device: str) -> PairSearch:
-        if all_pairs:
-            pairs, comparisons = _verify_blocks(x, home, visitors, config.threshold, codes, device=device)
-            return PairSearch(pairs, comparisons, clustering, k, len(pairs))
-        return _connected_search(vectors, None if codes is None else types, config, clustering, device)
+        if not all_pairs:
+            return _connected_search(x, None if codes is None else types, config, clustering, device)
+        # The clusters connected_pairs compares each row in, so both searches find the same pairs.
+        probes = emeans_core.find_probes(
+            x,
+            clustering.labels,
+            clustering.centroids,
+            max(0, config.neighbor_clusters),
+            unit_rows=True,
+            zero_rows="keep",
+            device=device,
+            precision=_neighbor_precision(device),
+        )
+        home, visitors = _cluster_lists(clustering.labels, probes, k)
+        pairs, comparisons = _verify_blocks(x, home, visitors, config.threshold, codes, device=device)
+        return PairSearch(pairs, comparisons, clustering, k, len(pairs))
 
     if clustering.backend == "gpu" and gpu_available():
         try:
@@ -378,6 +376,12 @@ def blocked_pairs(
     return search("cpu")
 
 
+def _neighbor_precision(device: str) -> str:
+    """float16 on the GPU: the lookup only chooses which clusters a row is compared with, and
+    the pairs are then verified in float32."""
+    return "fp16" if device == "gpu" else "fp32"
+
+
 def _connected_search(
     x: np.ndarray,
     types: Sequence[str] | None,
@@ -387,9 +391,9 @@ def _connected_search(
 ) -> PairSearch:
     """Groups, per-row bounds and listed pairs from ``emeans_core.connected_pairs``, memory linear in the rows.
 
-    ``x`` is the raw vectors: ``connected_pairs`` normalises them itself, and
-    normalising unit rows again changes their last bits, which can change the
-    neighbour clusters of near-tied rows.
+    ``x`` is the unit rows the clustering was fitted on, taken as given (``unit_rows``):
+    normalising them again would change their last bits, which can change the neighbour
+    clusters of near-tied rows.
 
     Rows are compared within their cluster and their ``neighbor_clusters`` nearest
     other clusters (chosen in float16 on the GPU). ``pairs`` holds every pair of
@@ -402,9 +406,10 @@ def _connected_search(
         config.threshold,
         blocking=(clustering.labels, clustering.centroids),
         neighbor_clusters=min(max(0, config.neighbor_clusters), k - 1),
-        neighbor_precision="fp16" if device == "gpu" else "fp32",
+        neighbor_precision=_neighbor_precision(device),
         types=None if types is None else list(types),
         list_pairs_up_to=config.max_group_size,
+        unit_rows=True,
         zero_rows="keep",
         device=device,
     )

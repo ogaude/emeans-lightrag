@@ -159,20 +159,3 @@ def cluster(
             result.detail["gpu_fallback_reason"] = f"{type(exc).__name__}: {exc}"
             return result
     return _RUNNERS[concrete](x, k, seed, nepochs)
-
-
-def nearest_centroids(x: np.ndarray, centroids: np.ndarray, m: int, device: str = "auto") -> np.ndarray:
-    """``m`` nearest centroids per row by inner product, best first.
-
-    On the GPU the scores are float16: this only chooses which clusters a row is
-    compared with, and the pairs are then verified in float32.
-
-    The centroids are divided by their norms first, as ``emeans_core.connected_pairs``
-    does with its ``blocking``: the same last bits give the same choice where two
-    centroids are near-ties, so both pair searches compare the same clusters.
-    """
-    norms = np.linalg.norm(centroids, axis=1, keepdims=True)
-    centroids = np.ascontiguousarray(centroids / np.where(norms > 0, norms, 1), dtype=np.float32)
-    if device == "gpu" or (device == "auto" and gpu_available()):
-        return emeans_core.nearest_centroids(x, centroids, m, device="gpu", precision="fp16")
-    return emeans_core.nearest_centroids(x, centroids, m, device="cpu")

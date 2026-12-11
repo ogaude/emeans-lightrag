@@ -15,7 +15,7 @@ import emeans_core
 import torch
 from bench_blocking import make_data
 
-from emeans_lightrag._backend import cluster, nearest_centroids
+from emeans_lightrag._backend import cluster
 from emeans_lightrag.entity_dedup import _cluster_lists, _verify_blocks
 
 
@@ -47,8 +47,10 @@ def main() -> None:
     for _run in ("warm-up", "timed"):
         stages["normalize"], xn = timed(lambda: emeans_core.l2_normalize(x, zero_rows="keep"))
         stages["cluster"], res = timed(lambda: cluster(xn, k, backend="gpu", nepochs=3, normalized=True))
-        stages["nearest_centroids"], probes = timed(
-            lambda res=res: nearest_centroids(xn, res.centroids, 3, device="gpu")
+        stages["find_probes"], probes = timed(
+            lambda: emeans_core.find_probes(
+                xn, res.labels, res.centroids, 2, unit_rows=True, zero_rows="keep", device="gpu", precision="fp16"
+            )
         )
         stages["cluster_lists"], (home, vis) = timed(lambda: _cluster_lists(res.labels, probes, k))
         stages["verify_blocks"], (pairs, cmp) = timed(

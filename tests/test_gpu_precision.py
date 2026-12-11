@@ -16,7 +16,7 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from emeans_lightrag import entity_dedup as ed  # noqa: E402
-from emeans_lightrag._backend import ClusterResult, cluster, nearest_centroids  # noqa: E402
+from emeans_lightrag._backend import ClusterResult, cluster  # noqa: E402
 from emeans_lightrag.entity_dedup import (  # noqa: E402
     DedupConfig,
     _cluster_lists,
@@ -58,10 +58,9 @@ def data(n=3000, d=256, n_pairs=1200, seed=0):
     x = x.astype(np.float32)
     k = 30
     res = cluster(x, k, backend="cpu", seed=0)
-    probes = nearest_centroids(x, res.centroids, 3, device="cpu")
+    probes = emeans_core.find_probes(x, res.labels, res.centroids, 2)
     home, visitors = _cluster_lists(res.labels, probes, k)
-    visits = np.concatenate([res.labels.reshape(-1, 1), probes], axis=1).astype(np.int64)
-    return x, res.labels, home, visitors, visits
+    return x, res.labels, home, visitors, probes
 
 
 @pytest.fixture
@@ -138,7 +137,6 @@ def test_gpu_failure_falls_back_to_cpu(monkeypatch, caplog):
 
     emeans_core.reset_backend_cache()
     monkeypatch.setattr(ed, "gpu_available", lambda: True)
-    monkeypatch.setattr(ed, "nearest_centroids", lambda x, c, m, device="auto": nearest_centroids(x, c, m, "cpu"))
     monkeypatch.setattr(emeans_core, "BlockSimilarities", boom)
     monkeypatch.setattr(emeans_core, "connected_pairs", boom_connected)
     fake_gpu = ClusterResult(res.labels, res.centroids, "gpu")

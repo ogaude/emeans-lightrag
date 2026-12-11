@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from emeans_lightrag._backend import cluster, nearest_centroids, resolve_backend
+from emeans_lightrag._backend import cluster, resolve_backend
 from emeans_lightrag.entity_dedup import (
     DedupConfig,
     DedupPlan,
@@ -49,12 +49,6 @@ def test_cluster_k_is_clamped_and_trivial():
 def test_resolve_backend_rejects_unknown():
     with pytest.raises(ValueError):
         resolve_backend("tpu")
-
-
-def test_nearest_centroids_best_first():
-    c = np.eye(4, dtype=np.float32)
-    x = np.array([[0.9, 0.4, 0.1, 0.0]], dtype=np.float32)
-    assert nearest_centroids(x, c, 3).tolist() == [[0, 1, 2]]
 
 
 @pytest.mark.parametrize("backend", ["cpu"])
@@ -122,3 +116,21 @@ def test_plan_json_roundtrip(tmp_path):
     assert [g.group_id for g in again.groups] == [g.group_id for g in plan.groups]
     assert again.groups[0].pairs == plan.groups[0].pairs
     assert len((tmp_path / "p.csv").read_text().splitlines()) == 1 + plan.n_merges
+
+
+@pytest.mark.parametrize("dim", [3, 768, 4096])
+@pytest.mark.parametrize("scale", [1e-30, 1.0, 1e15])
+def test_both_searches_take_the_normalized_rows(dim, scale):
+    """emeans-core rejects rows given as unit-norm that are not: ours pass at any dimension and scale,
+    all-zero rows included, and both searches then find the same pairs."""
+    rng = np.random.default_rng(dim)
+    x = rng.normal(size=(400, dim)).astype(np.float32)
+    x[200:300] = x[:100] + 1e-3 * rng.normal(size=(100, dim)).astype(np.float32)
+    x *= np.float32(scale)
+    x[[7, 350]] = 0
+    cfg = DedupConfig(threshold=0.99, k=20, backend="cpu", max_group_size=400)
+    res = cluster(x, 20, backend="cpu")
+    every = blocked_pairs(x, None, cfg, clustering=res)
+    groups = blocked_pairs(x, None, cfg, clustering=res, all_pairs=False)
+    assert len(every.pairs) >= 90 and not {7, 350} & {i for p in every.pairs for i in p[:2]}
+    assert [p[:2] for p in groups.pairs] == [p[:2] for p in every.pairs]

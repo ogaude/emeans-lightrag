@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import emeans_core
 import numpy as np
 import pytest
 
-from emeans_lightrag._backend import cluster, gpu_available, nearest_centroids
+from emeans_lightrag._backend import cluster, gpu_available
 from emeans_lightrag.entity_dedup import DedupConfig, _cluster_lists, _verify_blocks, blocked_pairs
 
 
@@ -40,8 +41,7 @@ def test_batched_equals_loop_cpu(k, neighbors, typed):
     x = data()
     codes = np.random.default_rng(1).integers(0, 3, x.shape[0]) if typed else None
     res = cluster(x, k, backend="cpu", seed=0)
-    m = min(k, 1 + neighbors)
-    probes = nearest_centroids(x, res.centroids, m, device="cpu") if m > 1 else res.labels.reshape(-1, 1)
+    probes = emeans_core.find_probes(x, res.labels, res.centroids, neighbors)
     home, visitors = _cluster_lists(res.labels, probes, k)
     want, want_cmp = reference_loop(x, home, visitors, 0.8, codes)
     # A tiny budget forces many groups and the oversized-cluster split.
@@ -57,7 +57,7 @@ def test_batched_equals_loop_cpu(k, neighbors, typed):
 def test_batched_gpu_matches_cpu():
     x = data(n=6000)
     res = cluster(x, 600, backend="cpu", seed=0)
-    probes = nearest_centroids(x, res.centroids, 3, device="cpu")
+    probes = emeans_core.find_probes(x, res.labels, res.centroids, 2)
     home, visitors = _cluster_lists(res.labels, probes, 600)
     cpu, _ = _verify_blocks(x, home, visitors, 0.8, None, device="cpu")
     gpu, _ = _verify_blocks(x, home, visitors, 0.8, None, device="gpu")
