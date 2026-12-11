@@ -1,7 +1,9 @@
 # emeans-lightrag
 
-[e-means](https://github.com/ogaude/e-means-rocm) (mini-batch clustering from faiss
-`contrib/e_means`, with an AMD ROCm port) for [LightRAG](https://github.com/HKUDS/LightRAG):
+[e-means](https://github.com/ogaude/e-means-rocm) for [LightRAG](https://github.com/HKUDS/LightRAG).
+e-means is Meta FAIR's mini-batch k-means
+([paper](https://arxiv.org/abs/2611.09501)), shipped in faiss as `contrib/e_means`.
+This package adds:
 
 - **Entity deduplication.** LightRAG merges entities only when their normalized
   names are equal, so "OpenAI", "Open AI" and "OpenAI Inc" stay three nodes. This
@@ -13,6 +15,9 @@
   `rerank_model_func`, clusters the
   retrieved chunks and keeps the most relevant chunk per cluster, so repeated
   passages do not fill the context window.
+
+Status: alpha (0.1.0). See also my other
+[e-means repositories](https://github.com/ogaude?tab=repositories&q=e-means).
 
 Personal project, MIT. Not affiliated with HKUDS or Meta. The entity-dedup part is
 laid out to become a `lightrag/tools/` contribution later.
